@@ -513,7 +513,7 @@ function faqHtml(){
   return '<div class="card"><h2>Perguntas frequentes</h2>'
     + q("Preciso comprar lance para participar?","Não. Aqui não tem compra de lances nem créditos: você se cadastra grátis e dá o lance no valor do item. Só o maior lance leva.")
     + q("Quanto custa anunciar?","Taxa de "+brl(settings.listing_fee_cents)+" por cada item postado. Se o item arrematar, a plataforma fica com "+pct(settings.commission_bps)+" do valor da venda. Os valores aparecem antes de anunciar e antes de dar lance.")
-    + q("Quando começa a contagem regressiva?","Quando o dono da plataforma confirma a taxa e aprova o item. A espera da aprovação não come os dias que você escolheu (1, 3, 5, 7, 10 ou 15 dias).")
+    + q("Quando começa a contagem regressiva?","Assim que o pagamento da taxa é confirmado — no Pix automático, na hora. A espera do pagamento não come os dias que você escolheu (1, 3, 5, 7, 10 ou 15 dias).")
     + q("E se derem lance no último segundo?","O leilão prorroga 2 minutos a cada lance dado no fim, para ninguém perder por lance de última hora.")
     + q("Como pago e recebo o item?","Ao encerrar, vendedor e vencedor recebem o contato um do outro e fecham pagamento e entrega entre si. Confira o item e combine em local seguro. A comissão da plataforma é acertada com o dono.")
     + q("Quantas fotos e vídeo posso postar?","Cada item pode ter até 5 fotos reais e 1 vídeo opcional (MP4, WebM ou MOV, até 50 MB; MP4 é o formato que toca em mais aparelhos). O vídeo aparece na página do item para quem for dar lance conferir o estado dele.")
@@ -606,7 +606,7 @@ function viewSell(){
   $("#app").innerHTML='<div class="card"><h2>Anunciar meu item</h2>'
     + '<p class="muted">Taxa de <strong>'+brl(settings.listing_fee_cents)+' por item postado</strong> e comissão de <strong>'+pct(settings.commission_bps)+' se arrematar</strong>. '
     + 'Exemplo: vendido por R$ 500 = plataforma ganha R$ 53,90 e você fica com R$ 446,10. '
-    + 'O item entra no ar depois que o dono confirmar a taxa e aprovar — a contagem só começa aí.</p>'
+    + 'Pagou a taxa, o item entra no ar sozinho — a contagem começa aí.</p>'
     + '<div class="err" id="sellErr"></div><div class="ok" id="sellOk"></div><div id="sellForm">'
     + '<label>Título do item</label><input id="sTitle" maxlength="120" placeholder="Ex.: TV 43 polegadas seminova">'
     + '<label>Descrição (estado, defeitos, o que acompanha)</label><textarea id="sDesc" rows="4" maxlength="4000"></textarea>'
@@ -623,7 +623,7 @@ function viewSell(){
     + '<div style="flex:1"><label>Incremento mínimo (R$)</label><input id="sInc" inputmode="decimal" value="1,00"></div></div>'
     + '<label>Duração do leilão</label><div class="durs" id="sDurs">'
     + DURATIONS.map(d=>'<button type="button" data-d="'+d+'" class="'+(d===10?"on":"")+'" onclick="pickDuration('+d+')">'+d+(d===1?" dia":" dias")+'</button>').join("")
-    + '</div><p class="muted">A contagem regressiva (dias, horas, minutos e segundos) começa quando o item for aprovado e entrar no ar.</p>'
+    + '</div><p class="muted">A contagem regressiva (dias, horas, minutos e segundos) começa quando o pagamento da taxa é confirmado e o item entra no ar.</p>'
     + '<label class="check"><input type="checkbox" id="sRules"> O item é meu, as fotos, o vídeo e a descrição são verdadeiros e não é item proibido (nada ilegal, falsificado, arma, remédio controlado ou documento de outra pessoa).</label>'
     + '<p><button class="btn" style="width:100%" id="sBtn" onclick="submitListing()">Enviar anúncio</button></p>'
     + '</div></div>';
@@ -681,8 +681,8 @@ async function submitListing(){
       p_condition:$("#sCond").value,p_city:$("#sCity").value,p_images:paths,p_video_path:videoPath,
       p_start_cents:start,p_increment_cents:inc,p_duration_days:listingDuration}))[0];
     $("#sellForm").innerHTML='<h3>✅ Anúncio enviado!</h3>'
-      + '<p>Agora pague a taxa de anúncio de <strong>'+brl(r.listing_fee_cents)+'</strong> para o item entrar na fila de aprovação. '
-      + 'A contagem de '+listingDuration+' dia(s) só começa quando o dono confirmar a taxa e aprovar.</p>'
+      + '<p>Agora pague a taxa de anúncio de <strong>'+brl(r.listing_fee_cents)+'</strong> para o item entrar no ar. '
+      + 'A contagem de '+listingDuration+' dia(s) só começa quando o pagamento da taxa é confirmado.</p>'
       + '<p><button class="btn" onclick="pagarPix(\''+r.item_id+'\',\'taxa\',this)">Pagar taxa no Pix (automático)</button></p>'
       + '<div id="pixBox-'+r.item_id+'-taxa"></div>'
       + (r.owner_pix_key
@@ -720,7 +720,7 @@ async function pagarPix(itemId,tipo,btn){
 function copyText(sel){ const el=$(sel); el.select(); navigator.clipboard?.writeText(el.value); alert("Copiado!"); }
 
 // ---------- minha conta ----------
-const STATUS_LABEL={pending:"⏳ aguardando taxa/aprovação",live:"🔴 ao vivo",ended:"encerrado",rejected:"recusado",cancelled:"cancelado"};
+const STATUS_LABEL={pending:"⏳ aguardando pagamento da taxa",live:"🔴 ao vivo",ended:"encerrado",rejected:"recusado",cancelled:"cancelado"};
 async function viewAccount(){
   if(needServer()){ $("#app").innerHTML='<div class="card empty"><h2>Site em ativação</h2></div>'; return; }
   if(needLogin("#/conta")){ $("#app").innerHTML='<div class="card empty"><h2>Entre na sua conta</h2></div>'; return; }
@@ -1033,7 +1033,7 @@ function viewHow(){ $("#app").innerHTML=howItWorksHtml()+simulatorHtml()+faqHtml
 function viewTerms(){ $("#app").innerHTML='<div class="card"><h2>Termos de uso</h2>'
   +'<p>O Leilão de Produtos é uma plataforma onde pessoas cadastradas anunciam os próprios itens e outras pessoas cadastradas dão lances. Só o maior lance vence ao fim da contagem regressiva. Não vendemos lances nem créditos e não há menor lance.</p>'
   +'<p><strong>Custos:</strong> taxa de anúncio de '+brl(settings.listing_fee_cents)+' por item postado, paga por quem anuncia, e comissão de '+pct(settings.commission_bps)+' sobre o valor de cada item arrematado. Os valores vigentes aparecem antes de anunciar e antes de dar lance; anúncios já postados mantêm os valores da época.</p>'
-  +'<p><strong>Anúncio e aprovação:</strong> o item só entra no ar depois que a plataforma confirma a taxa e aprova o anúncio. A duração escolhida (1, 3, 5, 7, 10 ou 15 dias) conta a partir da aprovação. Lance dado nos últimos 2 minutos prorroga o encerramento em 2 minutos.</p>'
+  +'<p><strong>Anúncio:</strong> o item entra no ar assim que o pagamento da taxa é confirmado (no Pix automático, na hora). A duração escolhida (1, 3, 5, 7, 10 ou 15 dias) conta a partir daí. A plataforma pode retirar anúncio que desrespeite as regras. Lance dado nos últimos 2 minutos prorroga o encerramento em 2 minutos.</p>'
   +'<p><strong>Compromisso:</strong> quem dá lance se compromete a pagar o valor se vencer. Quem anuncia se compromete a entregar o item como descrito. Vendedor não pode dar lance no próprio item. A plataforma pode recusar ou cancelar anúncio irregular e suspender conta que fraudar lance ou não cumprir o fechamento.</p>'
   +'<p><strong>Pagamento e entrega:</strong> são combinados diretamente entre vendedor e vencedor após o encerramento, usando os contatos liberados aos dois. A plataforma não guarda o dinheiro da venda nem garante a entrega; confira o item antes de pagar e prefira local público e seguro. A taxa e a comissão são acertadas com a plataforma pelos meios indicados no site/Admin, com confirmação manual enquanto não houver meio automático.</p>'
   +'<p><strong>Itens proibidos:</strong> itens ilegais, falsificados, armas e munições, medicamentos controlados, documentos e dados pessoais de terceiros e qualquer item que o anunciante não tenha direito de vender.</p>'
