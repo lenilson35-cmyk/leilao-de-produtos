@@ -1,0 +1,747 @@
+<!doctype html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Leilão de Produtos — anuncie, dê lance, maior lance leva</title>
+<meta name="description" content="Leilão de Produtos: anuncie seu item por R$ 3,90, escolha a duração de 1 a 15 dias com contagem regressiva ao vivo e venda para o maior lance. Comissão de 10% só quando arremata. Sem compra de lances.">
+<meta property="og:title" content="Leilão de Produtos">
+<meta property="og:description" content="Anuncie por R$ 3,90, contagem regressiva ao vivo, maior lance leva. Comissão de 10% só na venda.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://leilao-de-produtos.vercel.app/og-cover.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<style>
+:root{--navy:#0b2340;--navy2:#123a68;--gold:#f5b301;--gold2:#ffd34d;--bg:#f4f7fb;--card:#fff;--muted:#5b6b7f;--red:#c0392b;--green:#0a7a42;--amber:#fff7e6;--line:#dbe6f2}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:var(--navy);background:var(--bg)}
+a{color:var(--navy2);font-weight:600}button{font:inherit;cursor:pointer}
+header.top{position:sticky;top:0;z-index:20;background:var(--navy);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.logo{font-size:22px;font-weight:900;color:#fff;text-decoration:none}.logo b{color:var(--gold)}
+nav{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+nav a{color:#dbe9fb;text-decoration:none;font-size:15px;padding:6px 4px}
+.btn{background:var(--gold);color:#201600;border:0;border-radius:999px;padding:11px 18px;font-weight:800;text-decoration:none;display:inline-block}
+.btn.alt{background:#e8f0fa;color:var(--navy)}.btn.ghost{background:transparent;color:#fff;border:1px solid #ffffff66}
+.btn.dark{background:var(--navy);color:#fff}.btn.danger{background:var(--red);color:#fff}.btn.green{background:var(--green);color:#fff}
+.btn.small{padding:6px 12px;font-size:14px}.btn:disabled{opacity:.55;cursor:not-allowed}
+.hero{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;text-align:center;padding:46px 18px 40px}
+.hero h1{font-size:clamp(32px,7vw,52px);margin:10px 0 6px;line-height:1.08}.hero p{margin:8px auto;max-width:680px;color:#dbe9fb}
+.pill{display:inline-block;background:#ffffff22;border:1px solid #ffffff55;border-radius:999px;padding:6px 14px;font-weight:700;font-size:14px}
+.hero .row{justify-content:center;margin-top:18px}
+main{max-width:1060px;margin:auto;padding:20px 14px 60px}
+.card{background:var(--card);border-radius:18px;padding:20px;margin:16px 0;box-shadow:0 4px 20px #0b234014}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.item{overflow:hidden;padding:0}.item img.cover{width:100%;height:180px;object-fit:cover;display:block;background:#dbe6f2}
+.noimg{height:180px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#dbe6f2,#eef4fb);font-size:52px}
+.item .body{padding:16px}.item h3{margin:4px 0}
+.tag{font-size:12px;background:#e8f0fa;color:var(--navy2);border-radius:999px;padding:3px 10px;font-weight:700}
+.tag.hot{background:#fdecea;color:var(--red)}.tag.ended{background:#eceff3;color:var(--muted)}
+.price{font-size:24px;font-weight:900}.muted{color:var(--muted);font-size:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.countdown{display:flex;gap:6px;margin:10px 0}
+.countdown .box{background:var(--navy);color:#fff;border-radius:10px;padding:7px 0;flex:1;text-align:center}
+.countdown .box b{display:block;font-size:20px;line-height:1}
+.countdown .box span{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:#bcd3ee}
+.countdown.big .box b{font-size:34px}.countdown.big .box{padding:12px 0;border-radius:14px}
+.countdown.urgent .box{background:var(--red)}
+input,select,textarea{width:100%;padding:12px;border:1px solid #c3d4e8;border-radius:12px;font:inherit;margin:6px 0 12px;background:#fff;color:var(--navy)}
+label{font-weight:700;font-size:14px}.check{display:flex;gap:8px;align-items:flex-start;font-weight:400}.check input{width:auto;margin-top:4px}
+.modal{position:fixed;inset:0;background:#0009;display:none;align-items:flex-end;justify-content:center;z-index:50}
+.modal.open{display:flex}.sheet{background:#fff;width:min(640px,100%);max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:22px}
+@media(min-width:700px){.modal{align-items:center}.sheet{border-radius:22px}}
+.x{float:right;background:#eef2f8;border:0;border-radius:50%;width:34px;height:34px;font-size:18px}
+.err{background:#fdecea;color:var(--red);border-radius:12px;padding:12px;margin:10px 0;display:none}
+.ok{background:#e7f6ee;color:var(--green);border-radius:12px;padding:12px;margin:10px 0;display:none}
+.warn{background:var(--amber);border:1px solid #f2d492;border-radius:12px;padding:12px;margin:10px auto;max-width:1060px}
+.gallery{display:flex;gap:8px;overflow:auto}.gallery img{height:260px;border-radius:14px;object-fit:cover}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap}.thumbs figure{margin:0;position:relative}.thumbs img{width:84px;height:84px;object-fit:cover;border-radius:12px}
+.thumbs button{position:absolute;top:2px;right:2px;border:0;border-radius:50%;background:#000a;color:#fff;width:24px;height:24px}
+table{width:100%;border-collapse:collapse;font-size:14px;display:block;overflow-x:auto}img{max-width:100%}td,th{padding:8px;border-bottom:1px solid #e6eef7;text-align:left;vertical-align:top}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.tabs button{border:1px solid #c3d4e8;background:#fff;border-radius:999px;padding:8px 14px;font-weight:700}
+.tabs button.on{background:var(--navy);color:#fff}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.kpi{background:#eef4fb;border-radius:14px;padding:14px}.kpi b{font-size:20px;display:block}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.step{background:#eef4fb;border-radius:14px;padding:16px}.step b.num{display:inline-flex;width:30px;height:30px;border-radius:50%;background:var(--gold);align-items:center;justify-content:center;font-weight:900}
+.durs{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
+.durs button{border:2px solid #c3d4e8;background:#fff;border-radius:12px;padding:10px 14px;font-weight:800}
+.durs button.on{border-color:var(--gold);background:#fff7dd}
+details{border-bottom:1px solid var(--line);padding:12px 0}summary{font-weight:800;cursor:pointer}
+.badge{display:inline-block;background:var(--red);color:#fff;border-radius:999px;min-width:20px;text-align:center;font-size:12px;padding:1px 6px;vertical-align:top}
+footer{text-align:center;color:var(--muted);padding:30px 16px}.hidden{display:none!important}
+.empty{text-align:center;padding:44px 18px}.empty .big{font-size:52px}
+</style></head><body>
+<header class="top">
+  <a class="logo" href="#/">Leilão de <b>Produtos</b></a>
+  <nav id="nav"></nav>
+</header>
+<div id="setupBanner" class="warn hidden">
+  <strong>Site em ativação:</strong> falta ligar o servidor (Supabase) no arquivo de configuração.
+  Dá para conhecer como funciona, mas cadastro, anúncios e lances ainda não estão abertos.
+</div>
+<section class="hero" id="hero">
+  <span class="pill">Anuncie por R$ 3,90 · maior lance leva · sem compra de lances</span>
+  <h1>Seu item no leilão, com contagem regressiva ao vivo.</h1>
+  <p>Você anuncia, escolhe de 1 a 15 dias de leilão e as pessoas cadastradas vão dando lance enquanto o relógio corre. Quando zera, o maior lance leva. Comissão de 10% só quando o item é arrematado.</p>
+  <div class="row">
+    <button class="btn" onclick="go('#/anunciar')">Anunciar meu item</button>
+    <button class="btn ghost" onclick="go('#/leiloes')">Ver leilões</button>
+  </div>
+</section>
+<main id="app"></main>
+<footer>
+  Leilão de Produtos · Brasil<br>
+  <a href="#/como-funciona">Como funciona</a> · <a href="#/termos">Termos de uso</a> · <a href="#/privacidade">Privacidade</a>
+  <span id="footWhats"></span><br><span id="footResp"></span>
+</footer>
+
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+
+<script>
+// Leilão de Produtos — configuração pública do site.
+// Servidor: MESMO projeto Supabase da MAGAZULI (decisão do Aires em
+// 2026-12-30, plano grátis só permite 2 projetos ativos). Todos os objetos do
+// leilão no banco têm prefixo leilao_; a chave abaixo é a publishable pública
+// do projeto, a segurança fica no RLS e nas funções leilao_* do banco.
+// NUNCA coloque aqui service_role, chave Pix, WhatsApp do dono ou senha do
+// Admin: isso o dono cadastra dentro do Admin, direto no site.
+window.LEILAO_CONFIG = {
+  SUPABASE_URL: "https://jqkffuawxwabcmxcsvyh.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_CWUXDg4SCYTxZg0LD63pnw_wYey-V8B",
+  OWNER_EMAIL: "geoalicelorrane@gmail.com",
+  SITE_URL: "https://leilao-de-produtos.vercel.app",
+  LISTING_FEE_CENTS: 390,
+  COMMISSION_BPS: 1000
+};
+
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+"use strict";
+const CFG = window.LEILAO_CONFIG || {};
+const CONFIGURED = CFG.SUPABASE_URL && !CFG.SUPABASE_URL.includes("COLE_AQUI")
+  && CFG.SUPABASE_ANON_KEY && !CFG.SUPABASE_ANON_KEY.includes("COLE_AQUI");
+const sb = CONFIGURED ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY) : null;
+let user = null, profile = null, isOwner = false, adminToken = null;
+let settings = { listing_fee_cents: CFG.LISTING_FEE_CENTS ?? 390, commission_bps: CFG.COMMISSION_BPS ?? 1000, owner_whatsapp: "", pix_configured: false, responsible_name: "" };
+let unread = 0, countdownTimer = null;
+
+const CATEGORIES = ["Eletrônicos","Celulares","TVs e áudio","Informática","Games","Eletrodomésticos","Móveis","Veículos e peças","Ferramentas","Esporte e lazer","Moda","Colecionáveis","Outros"];
+const DURATIONS = [1,3,5,7,10,15];
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const brl = cents => (Number(cents||0)/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const pct = bps => (Number(bps||0)/100).toLocaleString("pt-BR",{maximumFractionDigits:2}) + "%";
+function parseBRL(v){ v=String(v||"").replace(/[^\d.,]/g,""); if(!v) return 0;
+  if(v.includes(",")) v=v.replace(/\./g,"").replace(",","."); return Math.round(parseFloat(v)*100)||0; }
+function go(hash){ if(location.hash===hash) render(); else location.hash=hash; }
+function imgUrl(path){ if(!path) return ""; if(/^https?:\/\//.test(path)) return path;
+  return CFG.SUPABASE_URL.replace(/\/$/,"") + "/storage/v1/object/public/leilao-item-photos/" + path; }
+function whatsLink(num,msg){ const n=String(num||"").replace(/\D/g,""); if(!n) return "";
+  return "https://wa.me/"+n+(msg?"?text="+encodeURIComponent(msg):""); }
+async function rpc(name,args){ const {data,error}=await sb.rpc(name,args||{}); if(error) throw error; return data; }
+function friendly(e){ const m=String(e?.message||e||"");
+  if(m.includes("EMAIL_DUPLICADO")||m.includes("already registered")) return "Este e-mail já tem conta. Entre na conta existente — nem login nem cadastro duplicado.";
+  if(m.includes("WHATSAPP_DUPLICADO")) return "Este WhatsApp já tem conta. Entre na conta existente.";
+  if(m.includes("Invalid login credentials")) return "E-mail ou senha errados. Confira e tente de novo.";
+  if(m.includes("COMPLETE_CADASTRO")) return "Complete seu cadastro (nome, WhatsApp e termos) para continuar.";
+  if(m.includes("VENDEDOR_NAO_DA_LANCE")) return "Você não pode dar lance no seu próprio item.";
+  if(m.includes("LANCE_MINIMO")) return "Lance abaixo do mínimo. Veja o lance mínimo na tela e tente de novo.";
+  if(m.includes("LEILAO_ENCERRADO")) return "Este leilão já encerrou.";
+  if(m.includes("TAXA_NAO_CONFIRMADA")) return "Confirme a taxa de anúncio antes de aprovar o item.";
+  if(m.includes("SENHA_ERRADA")) return "Senha do Admin errada.";
+  if(m.includes("ADMIN_BLOQUEADO")) return "Admin bloqueado por 15 minutos após tentativas erradas.";
+  if(m.includes("ACESSO_NAO_AUTORIZADO")) return "Acesso não autorizado.";
+  return m || "Algo deu errado. Tente de novo."; }
+function needServer(){ if(sb) return false;
+  alert("Site em ativação: o servidor ainda não foi ligado, então cadastro, anúncios e lances não estão abertos."); return true; }
+function needLogin(next){ if(user) return false; openAuth("login",next); return true; }
+
+function openModal(html){ $("#sheet").innerHTML = '<button class="x" onclick="closeModal()">×</button>' + html; $("#modal").classList.add("open"); }
+function closeModal(){ $("#modal").classList.remove("open"); }
+$("#modal").addEventListener("click", e => { if(e.target.id==="modal") closeModal(); });
+function showErr(id,e){ const el=$(id); if(el){ el.textContent=friendly(e); el.style.display="block"; } }
+function showOk(id,msg){ const el=$(id); if(el){ el.textContent=msg; el.style.display="block"; } }
+
+// ---------- navegação / sessão ----------
+function renderNav(){
+  const nav = $("#nav");
+  let h = '<a href="#/leiloes">Leilões</a><a href="#/como-funciona">Como funciona</a>';
+  if(isOwner) h += '<a href="#/admin">Admin</a>';
+  if(user){
+    h += '<a href="#/conta">Minha conta'+(unread?' <span class="badge">'+unread+'</span>':'')+'</a>';
+    h += '<button class="btn small" onclick="go(\'#/anunciar\')">Anunciar item</button>';
+    h += '<button class="btn ghost small" onclick="logout()">Sair</button>';
+  } else {
+    h += '<button class="btn ghost small" onclick="openAuth(\'login\')">Entrar</button>';
+    h += '<button class="btn small" onclick="openAuth(\'signup\')">Criar conta grátis</button>';
+  }
+  nav.innerHTML = h;
+  $("#footResp").textContent = settings.responsible_name
+    ? "Responsável pela plataforma: " + settings.responsible_name
+    : "Responsável pela plataforma: a identificar pelo dono no Admin.";
+  $("#footWhats").innerHTML = settings.owner_whatsapp
+    ? ' · <a href="'+whatsLink(settings.owner_whatsapp,"Olá! Vim pelo Leilão de Produtos.")+'" target="_blank" rel="noopener">Suporte no WhatsApp</a>' : "";
+}
+async function refreshSession(){
+  if(!sb){ renderNav(); return; }
+  const {data} = await sb.auth.getSession();
+  user = data?.session?.user || null; profile = null; isOwner = false; unread = 0;
+  if(user){
+    try{ const d = await rpc("leilao_my_data"); profile = d.profile;
+      unread = (d.notifications||[]).filter(n=>!n.read_at).length; }catch(e){}
+    try{ const st = (await rpc("leilao_admin_status"))[0]; isOwner = !!st?.is_owner; }catch(e){}
+  }
+  renderNav();
+}
+async function logout(){ if(sb) await sb.auth.signOut(); adminToken=null; await refreshSession(); go("#/"); }
+
+function openAuth(mode,next){
+  if(needServer()) return;
+  const signup = mode==="signup";
+  openModal('<h2>'+(signup?"Criar conta grátis":"Entrar")+'</h2>'
+    + '<div class="err" id="authErr"></div><div class="ok" id="authOk"></div>'
+    + (signup ? '<label>Nome completo</label><input id="auName" autocomplete="name">'
+              + '<label>WhatsApp (com DDD)</label><input id="auWhats" inputmode="tel" placeholder="(84) 99999-9999" autocomplete="tel">' : '')
+    + '<label>E-mail</label><input id="auEmail" type="email" autocomplete="email">'
+    + '<label>Senha</label><input id="auPass" type="password" autocomplete="'+(signup?"new-password":"current-password")+'">'
+    + (signup ? '<label class="check"><input type="checkbox" id="auTerms"> Li e aceito os <a href="#/termos" onclick="closeModal()">Termos de uso</a> e a <a href="#/privacidade" onclick="closeModal()">Privacidade</a>. Tenho 18 anos ou mais.</label>' : '')
+    + '<p><button class="btn" style="width:100%" onclick="doAuth(\''+mode+'\',\''+esc(next||"")+'\')">'+(signup?"Criar conta":"Entrar")+'</button></p>'
+    + (signup
+      ? '<p class="muted">Já tem conta? <a href="#" onclick="openAuth(\'login\',\''+esc(next||"")+'\');return false">Entrar</a>. Um e-mail e um WhatsApp = uma conta só, sem duplicar. Quem já tem conta na MAGAZULI entra com o mesmo e-mail e senha, sem cadastrar de novo.</p>'
+      : '<p class="muted">Ainda não tem conta? <a href="#" onclick="openAuth(\'signup\',\''+esc(next||"")+'\');return false">Criar conta grátis</a> · <a href="#" onclick="forgotPass();return false">Esqueci minha senha</a></p>'));
+}
+async function doAuth(mode,next){
+  try{
+    const email = $("#auEmail").value.trim(), pass = $("#auPass").value;
+    if(mode==="signup"){
+      const name=$("#auName").value.trim(), whats=$("#auWhats").value.trim();
+      if(name.length<3) throw new Error("Informe seu nome completo.");
+      if(whats.replace(/\D/g,"").length<10) throw new Error("Informe um WhatsApp válido com DDD.");
+      if(pass.length<8) throw new Error("A senha precisa de pelo menos 8 caracteres.");
+      if(!$("#auTerms").checked) throw new Error("Aceite os Termos de uso para criar a conta.");
+      const {data,error} = await sb.auth.signUp({email,password:pass,
+        options:{data:{name,whatsapp:whats,terms:"true"}}});
+      if(error) throw error;
+      if(data.user && Array.isArray(data.user.identities) && data.user.identities.length===0){
+        showOk("#authOk","Este e-mail já tem conta (vale a mesma da MAGAZULI). Toque em Entrar e use a mesma senha — sem cadastro duplicado."); return; }
+      if(!data.session){ showOk("#authOk","Conta criada. Confirme pelo e-mail que enviamos e depois entre."); return; }
+    } else {
+      const {error} = await sb.auth.signInWithPassword({email,password:pass});
+      if(error) throw error;
+    }
+    closeModal(); await refreshSession();
+    if(!profile || !profile.whatsapp || !profile.terms_accepted_at){ openCompleteProfile(next); return; }
+    if(next) go(next); else render();
+  }catch(e){ showErr("#authErr",e); }
+}
+async function forgotPass(){
+  try{ const email=$("#auEmail").value.trim();
+    if(!email) throw new Error("Digite seu e-mail primeiro.");
+    const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+    if(error) throw error;
+    showOk("#authOk","Se esse e-mail tiver conta, enviamos o link para trocar a senha.");
+  }catch(e){ showErr("#authErr",e); }
+}
+function openCompleteProfile(next){
+  openModal('<h2>Complete seu cadastro</h2><p class="muted">Precisamos do seu WhatsApp para vendedor e vencedor se falarem no fechamento.</p>'
+    +'<div class="err" id="cpErr"></div>'
+    +'<label>Nome completo</label><input id="cpName" value="'+esc(profile?.name||"")+'">'
+    +'<label>WhatsApp (com DDD)</label><input id="cpWhats" inputmode="tel" placeholder="(84) 99999-9999">'
+    +'<label class="check"><input type="checkbox" id="cpTerms"> Aceito os Termos de uso e a Privacidade. Tenho 18 anos ou mais.</label>'
+    +'<p><button class="btn" style="width:100%" onclick="doCompleteProfile(\''+esc(next||"")+'\')">Salvar e continuar</button></p>');
+}
+async function doCompleteProfile(next){
+  try{ if(!$("#cpTerms").checked) throw new Error("Aceite os Termos de uso para continuar.");
+    await rpc("leilao_complete_profile",{p_name:$("#cpName").value,p_whatsapp:$("#cpWhats").value});
+    closeModal(); await refreshSession(); if(next) go(next); else render();
+  }catch(e){ showErr("#cpErr",e); }
+}
+
+// ---------- contagem regressiva ----------
+function countdownHtml(endsAt,big){
+  if(!endsAt) return "";
+  return '<div class="countdown'+(big?" big":"")+'" data-ends="'+esc(endsAt)+'">'
+    + ["dias","horas","min","seg"].map(u=>'<div class="box"><b data-u="'+u+'">--</b><span>'+u+'</span></div>').join("")
+    + '</div>';
+}
+function tickCountdowns(){
+  let anyLive=false;
+  document.querySelectorAll("[data-ends]").forEach(el=>{
+    let ms = new Date(el.dataset.ends).getTime() - Date.now();
+    const set=(u,v)=>{ const n=el.querySelector('[data-u="'+u+'"]'); if(n) n.textContent=String(v).padStart(2,"0"); };
+    if(ms<=0){ set("dias",0);set("horas",0);set("min",0);set("seg",0); el.classList.add("urgent"); return; }
+    anyLive=true;
+    const s=Math.floor(ms/1000);
+    set("dias",Math.floor(s/86400)); set("horas",Math.floor(s%86400/3600));
+    set("min",Math.floor(s%3600/60)); set("seg",s%60);
+    el.classList.toggle("urgent", ms < 3600*1000);
+  });
+  return anyLive;
+}
+function startCountdowns(){
+  clearInterval(countdownTimer);
+  tickCountdowns();
+  countdownTimer=setInterval(()=>{ if(!tickCountdowns()){ clearInterval(countdownTimer);
+    if(/^#\/(leiloes|item\/)?$/.test(location.hash)||location.hash.startsWith("#/item/")) render(); } },1000);
+}
+function endsLabel(endsAt){
+  if(!endsAt) return "";
+  const ms=new Date(endsAt).getTime()-Date.now();
+  const when=new Date(endsAt).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+  if(ms<=0) return "Encerrado";
+  if(ms<3600*1000) return "⚠️ Última hora! Encerra "+when;
+  if(ms<24*3600*1000) return "Acabando — menos de 24 horas. Encerra "+when;
+  return "Encerra "+when;
+}
+
+// ---------- cartões / vitrine ----------
+function itemCard(i){
+  const live=i.status==="live";
+  return '<div class="card item">'
+    + (i.images?.[0] ? '<img class="cover" src="'+esc(imgUrl(i.images[0]))+'" alt="'+esc(i.title)+'">' : '<div class="noimg">🔨</div>')
+    + '<div class="body"><span class="tag">'+esc(i.category)+'</span> <span class="tag">'+esc(i.condition)+'</span>'
+    + (live && new Date(i.ends_at)-Date.now()<24*3600*1000 ? ' <span class="tag hot">acabando</span>' : '')
+    + (!live ? ' <span class="tag ended">encerrado</span>' : '')
+    + '<h3>'+esc(i.title)+'</h3>'
+    + '<div class="muted">'+(live?(i.bids_count>0?"Lance atual":"Preço inicial"):"Arrematado por")+'</div>'
+    + '<div class="price">'+brl(live?i.current_cents:(i.winning_cents??i.current_cents))+'</div>'
+    + '<div class="muted">'+i.bids_count+' lance(s) · vendedor '+esc(i.seller_name)+(i.city?' · '+esc(i.city):'')+'</div>'
+    + (live ? countdownHtml(i.ends_at)+'<div class="muted">'+endsLabel(i.ends_at)+' · duração de '+i.duration_days+' dia(s)</div>' : '')
+    + '<p><button class="btn '+(live?"":"alt")+'" style="width:100%" onclick="go(\'#/item/'+i.id+'\')">'+(live?"Ver e dar lance":"Ver resultado")+'</button></p>'
+    + '</div></div>';
+}
+async function loadSettings(){
+  if(sb){ try{ const r=await rpc("leilao_public_settings"); if(r?.[0]) settings=r[0]; }catch(e){} }
+  renderNav();
+}
+function simulatorHtml(){
+  return '<div class="card"><h2>Quanto custa vender aqui?</h2>'
+    + '<p>Taxa de anúncio de <strong>'+brl(settings.listing_fee_cents)+' por item postado</strong> e comissão de <strong>'+pct(settings.commission_bps)+' de cada item arrematado</strong>. Sem compra de lances, sem taxa escondida.</p>'
+    + '<label>Se o item arrematar por (R$)</label><input id="simValue" inputmode="decimal" value="500" oninput="runSim()">'
+    + '<div id="simOut"></div>'
+    + '<p class="muted">Exemplo: item vendido por R$ 500 = plataforma ganha R$ 53,90 ('+brl(settings.listing_fee_cents)+' + R$ 50,00) e o vendedor fica com R$ 446,10.</p></div>';
+}
+function runSim(){
+  const cents=parseBRL($("#simValue")?.value);
+  const commission=Math.round(cents*settings.commission_bps/10000);
+  const total=settings.listing_fee_cents+commission;
+  $("#simOut").innerHTML='<div class="kpis">'
+    +'<div class="kpi">Taxa de anúncio<b>'+brl(settings.listing_fee_cents)+'</b></div>'
+    +'<div class="kpi">Comissão '+pct(settings.commission_bps)+'<b>'+brl(commission)+'</b></div>'
+    +'<div class="kpi">Plataforma ganha<b>'+brl(total)+'</b></div>'
+    +'<div class="kpi">Vendedor fica com<b>'+brl(cents-total)+'</b></div></div>';
+}
+function howItWorksHtml(){
+  return '<div class="card"><h2>Como funciona</h2><div class="steps">'
+    + '<div class="step"><b class="num">1</b><h3>Anuncie seu item</h3><p>Item de valor alto ou baixo: foto, descrição, preço inicial e duração de 1, 3, 5, 7, 10 ou 15 dias. Taxa de '+brl(settings.listing_fee_cents)+' por item postado.</p></div>'
+    + '<div class="step"><b class="num">2</b><h3>Contagem regressiva</h3><p>Aprovado o item, o relógio começa e as pessoas cadastradas dão lances vendo dias, horas, minutos e segundos. Lance no fim prorroga 2 minutos.</p></div>'
+    + '<div class="step"><b class="num">3</b><h3>Maior lance leva</h3><p>Quando zera, o maior lance arremata. A plataforma fica com '+pct(settings.commission_bps)+' da venda e vendedor e vencedor se falam para fechar pagamento e entrega.</p></div>'
+    + '</div><p class="muted">Exemplo: uma TV anunciada por R$ 15 com 10 dias de contagem — durante os 10 dias o pessoal vai dando lance e o maior leva. É só um exemplo de funcionamento.</p></div>';
+}
+async function viewHome(){
+  let live=[];
+  if(sb){ try{ live=await rpc("leilao_list_items",{p_search:"",p_category:"",p_status:"live"}); }catch(e){} }
+  $("#app").innerHTML =
+    (live.length
+      ? '<h2>🔥 Leilões ao vivo</h2><div class="grid">'+live.slice(0,6).map(itemCard).join("")+'</div>'
+        +'<p style="text-align:center"><button class="btn alt" onclick="go(\'#/leiloes\')">Ver todos os leilões</button></p>'
+      : '<div class="card empty"><div class="big">🔨</div><h2>Os primeiros leilões estão chegando</h2>'
+        +'<p class="muted">Ainda não há item no ar. Seja um dos primeiros vendedores: anuncie por '+brl(settings.listing_fee_cents)+' e venda para o maior lance.</p>'
+        +'<button class="btn" onclick="go(\'#/anunciar\')">Anunciar meu item</button></div>')
+    + howItWorksHtml() + simulatorHtml() + faqHtml();
+  runSim(); startCountdowns();
+}
+function faqHtml(){
+  const q=(t,a)=>'<details><summary>'+t+'</summary><p>'+a+'</p></details>';
+  return '<div class="card"><h2>Perguntas frequentes</h2>'
+    + q("Preciso comprar lance para participar?","Não. Aqui não tem compra de lances nem créditos: você se cadastra grátis e dá o lance no valor do item. Só o maior lance leva.")
+    + q("Quanto custa anunciar?","Taxa de "+brl(settings.listing_fee_cents)+" por cada item postado. Se o item arrematar, a plataforma fica com "+pct(settings.commission_bps)+" do valor da venda. Os valores aparecem antes de anunciar e antes de dar lance.")
+    + q("Quando começa a contagem regressiva?","Quando o dono da plataforma confirma a taxa e aprova o item. A espera da aprovação não come os dias que você escolheu (1, 3, 5, 7, 10 ou 15 dias).")
+    + q("E se derem lance no último segundo?","O leilão prorroga 2 minutos a cada lance dado no fim, para ninguém perder por lance de última hora.")
+    + q("Como pago e recebo o item?","Ao encerrar, vendedor e vencedor recebem o contato um do outro e fecham pagamento e entrega entre si. Confira o item e combine em local seguro. A comissão da plataforma é acertada com o dono.")
+    + q("Posso dar lance no meu próprio item?","Não. O sistema bloqueia lance do vendedor no próprio item.")
+    + '</div>';
+}
+async function viewList(){
+  $("#app").innerHTML='<h2>Leilões</h2>'
+    +'<div class="row"><input id="q" placeholder="Buscar item..." style="flex:2" oninput="loadList()">'
+    +'<select id="cat" style="flex:1" onchange="loadList()"><option value="">Todas as categorias</option>'
+    +CATEGORIES.map(c=>'<option>'+esc(c)+'</option>').join("")+'</select>'
+    +'<select id="st" style="flex:1" onchange="loadList()"><option value="live">Ao vivo</option><option value="ended">Encerrados</option></select></div>'
+    +'<div id="list"><p class="muted">Carregando...</p></div>';
+  loadList();
+}
+async function loadList(){
+  const box=$("#list"); if(!box) return;
+  if(!sb){ box.innerHTML='<div class="card empty"><div class="big">🔨</div><h3>Site em ativação</h3><p class="muted">Os leilões abrem assim que o servidor for ligado.</p></div>'; return; }
+  try{
+    const items=await rpc("leilao_list_items",{p_search:$("#q")?.value||"",p_category:$("#cat")?.value||"",p_status:$("#st")?.value||"live"});
+    box.innerHTML=items.length?'<div class="grid">'+items.map(itemCard).join("")+'</div>'
+      :'<div class="card empty"><div class="big">🔨</div><h3>Nenhum leilão aqui ainda</h3><p class="muted">Seja o primeiro a anunciar.</p><button class="btn" onclick="go(\'#/anunciar\')">Anunciar meu item</button></div>';
+    startCountdowns();
+  }catch(e){ box.innerHTML='<div class="card"><p>'+esc(friendly(e))+'</p></div>'; }
+}
+
+// ---------- página do item / lance ----------
+let currentItem=null;
+async function viewItem(id){
+  $("#app").innerHTML='<p class="muted">Carregando item...</p>';
+  if(!sb){ $("#app").innerHTML='<div class="card empty"><h3>Site em ativação</h3><p class="muted">Os leilões abrem assim que o servidor for ligado.</p></div>'; return; }
+  try{
+    const data=await rpc("leilao_get_item",{p_id:id}); const i=data.item; currentItem=i;
+    const live=i.status==="live";
+    const commission=Math.round(i.current_cents*settings.commission_bps/10000);
+    $("#app").innerHTML='<p><a href="#/leiloes">← Voltar aos leilões</a></p><div class="card">'
+      + (i.images?.length?'<div class="gallery">'+i.images.map(p=>'<img src="'+esc(imgUrl(p))+'" alt="'+esc(i.title)+'">').join("")+'</div>':'<div class="noimg" style="border-radius:14px">🔨</div>')
+      + '<p><span class="tag">'+esc(i.category)+'</span> <span class="tag">'+esc(i.condition)+'</span>'
+      + (live?' <span class="tag">ao vivo · '+i.duration_days+' dia(s) de leilão</span>':' <span class="tag ended">encerrado</span>')+'</p>'
+      + '<h2>'+esc(i.title)+'</h2><p>'+esc(i.description)+'</p>'
+      + '<p class="muted">Vendedor: '+esc(i.seller_name)+(i.city?' · '+esc(i.city):'')+' · '+i.bids_count+' lance(s)</p>'
+      + (live
+        ? '<div class="muted">'+(i.bids_count>0?"Lance atual":"Preço inicial")+'</div><div class="price">'+brl(i.current_cents)+'</div>'
+          + countdownHtml(i.ends_at,true)
+          + '<p class="muted">'+endsLabel(i.ends_at)+'. Lance no fim prorroga 2 minutos.</p>'
+          + (i.is_mine
+            ? '<div class="warn" style="margin:10px 0">Este item é seu. Você não pode dar lance nele.</div>'
+            : '<div class="err" id="bidErr"></div><div class="ok" id="bidOk"></div>'
+              + '<label>Seu lance (mínimo '+brl(i.min_bid_cents)+')</label>'
+              + '<input id="bidValue" inputmode="decimal" value="'+(i.min_bid_cents/100).toFixed(2).replace(".",",")+'">'
+              + '<label class="check"><input type="checkbox" id="bidRules"> Entendi: se eu vencer, pago o valor do meu lance ao vendedor e fecho pagamento e entrega com ele. A comissão de '+pct(settings.commission_bps)+' da plataforma sai da venda do vendedor.</label>'
+              + '<p><button class="btn" style="width:100%" onclick="placeBid()">Dar lance</button></p>')
+        : '<div class="muted">Arrematado por</div><div class="price">'+brl(i.winning_cents??i.current_cents)+'</div>'
+          + '<p class="muted">Leilão encerrado. O maior lance venceu.</p>')
+      + '<h3>Histórico de lances</h3>'
+      + (data.bids?.length
+        ? '<table><tr><th>Quem</th><th>Lance</th><th>Quando</th></tr>'
+          + data.bids.map(b=>'<tr><td>'+esc(b.bidder_name)+(b.is_mine?' (você)':'')+'</td><td><strong>'+brl(b.amount_cents)+'</strong></td><td>'+new Date(b.created_at).toLocaleString("pt-BR")+'</td></tr>').join("")
+          + '</table>'
+        : '<p class="muted">Nenhum lance ainda. Seja o primeiro.</p>')
+      + '</div>';
+    startCountdowns();
+  }catch(e){ $("#app").innerHTML='<div class="card"><p>'+esc(friendly(e))+'</p><p><a href="#/leiloes">Ver leilões</a></p></div>'; }
+}
+async function placeBid(){
+  if(needServer()) return;
+  if(needLogin("#/item/"+currentItem.id)) return;
+  if(!profile || !profile.whatsapp || !profile.terms_accepted_at){ openCompleteProfile("#/item/"+currentItem.id); return; }
+  try{
+    if(!$("#bidRules").checked) throw new Error("Confirme que entendeu as regras do lance.");
+    const cents=parseBRL($("#bidValue").value);
+    if(cents<currentItem.min_bid_cents) throw new Error("O lance mínimo agora é "+brl(currentItem.min_bid_cents)+".");
+    if(!confirm("Confirmar lance de "+brl(cents)+" em \""+currentItem.title+"\"?")) return;
+    const r=(await rpc("leilao_place_bid",{p_item:currentItem.id,p_amount_cents:cents}))[0];
+    await viewItem(currentItem.id);
+    showOk("#bidOk","Lance de "+brl(r.amount_cents)+" registrado! Você está na frente."
+      +(r.extended?" O leilão prorrogou 2 minutos por causa do lance no fim.":""));
+  }catch(e){ showErr("#bidErr",e); }
+}
+
+// ---------- anunciar item ----------
+let listingPhotos=[], listingDuration=10;
+function viewSell(){
+  if(needServer()){ $("#app").innerHTML='<div class="card empty"><div class="big">🔨</div><h2>Site em ativação</h2><p class="muted">Os anúncios abrem assim que o servidor for ligado.</p></div>'; return; }
+  if(needLogin("#/anunciar")){ $("#app").innerHTML='<div class="card empty"><h2>Entre para anunciar</h2><p class="muted">Cadastro grátis, um e-mail e um WhatsApp por conta.</p></div>'; return; }
+  if(!profile || !profile.whatsapp || !profile.terms_accepted_at){
+    $("#app").innerHTML='<div class="card empty"><h2>Complete seu cadastro</h2><p class="muted">Falta seu WhatsApp e o aceite dos termos para anunciar.</p><button class="btn" onclick="openCompleteProfile(\'#/anunciar\')">Completar agora</button></div>'; return; }
+  listingPhotos=[]; listingDuration=10;
+  $("#app").innerHTML='<div class="card"><h2>Anunciar meu item</h2>'
+    + '<p class="muted">Taxa de <strong>'+brl(settings.listing_fee_cents)+' por item postado</strong> e comissão de <strong>'+pct(settings.commission_bps)+' se arrematar</strong>. '
+    + 'Exemplo: vendido por R$ 500 = plataforma ganha R$ 53,90 e você fica com R$ 446,10. '
+    + 'O item entra no ar depois que o dono confirmar a taxa e aprovar — a contagem só começa aí.</p>'
+    + '<div class="err" id="sellErr"></div><div class="ok" id="sellOk"></div><div id="sellForm">'
+    + '<label>Título do item</label><input id="sTitle" maxlength="120" placeholder="Ex.: TV 43 polegadas seminova">'
+    + '<label>Descrição (estado, defeitos, o que acompanha)</label><textarea id="sDesc" rows="4" maxlength="4000"></textarea>'
+    + '<div class="row"><div style="flex:1"><label>Categoria</label><select id="sCat">'
+    + CATEGORIES.map(c=>'<option>'+esc(c)+'</option>').join("")+'</select></div>'
+    + '<div style="flex:1"><label>Estado</label><select id="sCond"><option value="usado">Usado</option><option value="seminovo">Seminovo</option><option value="novo">Novo</option></select></div>'
+    + '<div style="flex:1"><label>Cidade/UF</label><input id="sCity" placeholder="Ex.: Natal/RN"></div></div>'
+    + '<label>Fotos (até 4, foto real do item)</label><input id="sPhotos" type="file" accept="image/*" multiple onchange="pickPhotos(this)">'
+    + '<div class="thumbs" id="sThumbs"></div>'
+    + '<div class="row"><div style="flex:1"><label>Preço inicial (R$)</label><input id="sStart" inputmode="decimal" placeholder="Ex.: 15,00"></div>'
+    + '<div style="flex:1"><label>Incremento mínimo (R$)</label><input id="sInc" inputmode="decimal" value="1,00"></div></div>'
+    + '<label>Duração do leilão</label><div class="durs" id="sDurs">'
+    + DURATIONS.map(d=>'<button type="button" data-d="'+d+'" class="'+(d===10?"on":"")+'" onclick="pickDuration('+d+')">'+d+(d===1?" dia":" dias")+'</button>').join("")
+    + '</div><p class="muted">A contagem regressiva (dias, horas, minutos e segundos) começa quando o item for aprovado e entrar no ar.</p>'
+    + '<label class="check"><input type="checkbox" id="sRules"> O item é meu, a foto e a descrição são verdadeiras e não é item proibido (nada ilegal, falsificado, arma, remédio controlado ou documento de outra pessoa).</label>'
+    + '<p><button class="btn" style="width:100%" id="sBtn" onclick="submitListing()">Enviar anúncio</button></p>'
+    + '</div></div>';
+}
+function pickDuration(d){ listingDuration=d;
+  document.querySelectorAll("#sDurs button").forEach(b=>b.classList.toggle("on",Number(b.dataset.d)===d)); }
+function pickPhotos(input){
+  listingPhotos=[...input.files].slice(0,4);
+  $("#sThumbs").innerHTML=listingPhotos.map(f=>'<figure><img src="'+URL.createObjectURL(f)+'"></figure>').join("");
+  if(input.files.length>4) alert("Máximo de 4 fotos. Ficaram as 4 primeiras.");
+}
+async function submitListing(){
+  try{
+    if(!$("#sRules").checked) throw new Error("Confirme que o item é seu e não é proibido.");
+    const start=parseBRL($("#sStart").value), inc=parseBRL($("#sInc").value);
+    if(start<100) throw new Error("Preço inicial mínimo de R$ 1,00.");
+    if(inc<1) throw new Error("Informe o incremento mínimo.");
+    $("#sBtn").disabled=true; $("#sBtn").textContent="Enviando...";
+    const paths=[];
+    for(const f of listingPhotos){
+      const ext=(f.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
+      const path=user.id+"/"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext;
+      const {error}=await sb.storage.from("leilao-item-photos").upload(path,f,{contentType:f.type});
+      if(error) throw error; paths.push(path);
+    }
+    const r=(await rpc("leilao_create_listing",{
+      p_title:$("#sTitle").value,p_description:$("#sDesc").value,p_category:$("#sCat").value,
+      p_condition:$("#sCond").value,p_city:$("#sCity").value,p_images:paths,
+      p_start_cents:start,p_increment_cents:inc,p_duration_days:listingDuration}))[0];
+    $("#sellForm").innerHTML='<h3>✅ Anúncio enviado!</h3>'
+      + '<p>Agora pague a taxa de anúncio de <strong>'+brl(r.listing_fee_cents)+'</strong> para o item entrar na fila de aprovação. '
+      + 'A contagem de '+listingDuration+' dia(s) só começa quando o dono confirmar a taxa e aprovar.</p>'
+      + (r.owner_pix_key
+        ? '<label>Chave Pix da plataforma'+(r.owner_pix_name?' ('+esc(r.owner_pix_name)+')':'')+'</label>'
+          + '<div class="row"><input id="feePix" readonly value="'+esc(r.owner_pix_key)+'" style="flex:2">'
+          + '<button class="btn alt" onclick="copyText(\'#feePix\')">Copiar chave</button></div>'
+          + '<p class="muted">Pague '+brl(r.listing_fee_cents)+' no seu banco e envie o comprovante'
+          + (r.owner_whatsapp?' no <a href="'+whatsLink(r.owner_whatsapp,"Olá! Paguei a taxa de anúncio do meu item no Leilão de Produtos.")+'" target="_blank" rel="noopener">WhatsApp da plataforma</a>':' para a plataforma')
+          + '. A confirmação é manual, pelo dono.</p>'
+        : '<div class="warn" style="margin:10px 0">A chave Pix da plataforma ainda não foi cadastrada pelo dono. Seu anúncio ficou guardado aguardando; o dono confirma a taxa com você'
+          + (r.owner_whatsapp?' pelo <a href="'+whatsLink(r.owner_whatsapp,"Olá! Anunciei um item no Leilão de Produtos e quero pagar a taxa.")+'" target="_blank" rel="noopener">WhatsApp</a>':'')+'.</div>')
+      + '<p><button class="btn alt" onclick="go(\'#/conta\')">Ver em Minha conta</button></p>';
+  }catch(e){ showErr("#sellErr",e); const b=$("#sBtn"); if(b){b.disabled=false;b.textContent="Enviar anúncio";} }
+}
+function copyText(sel){ const el=$(sel); el.select(); navigator.clipboard?.writeText(el.value); alert("Copiado!"); }
+
+// ---------- minha conta ----------
+const STATUS_LABEL={pending:"⏳ aguardando taxa/aprovação",live:"🔴 ao vivo",ended:"encerrado",rejected:"recusado",cancelled:"cancelado"};
+async function viewAccount(){
+  if(needServer()){ $("#app").innerHTML='<div class="card empty"><h2>Site em ativação</h2></div>'; return; }
+  if(needLogin("#/conta")){ $("#app").innerHTML='<div class="card empty"><h2>Entre na sua conta</h2></div>'; return; }
+  $("#app").innerHTML='<p class="muted">Carregando sua conta...</p>';
+  try{
+    const d=await rpc("leilao_my_data"); profile=d.profile;
+    if(!d.profile){
+      $("#app").innerHTML='<div class="card empty"><h2>Complete seu cadastro</h2><p class="muted">Sua conta já existe. Falta nome, WhatsApp e aceite dos termos para usar o leilão.</p><button class="btn" onclick="openCompleteProfile(\'#/conta\')">Completar agora</button></div>';
+      return; }
+    const notifs=d.notifications||[];
+    $("#app").innerHTML='<div class="card"><h2>Minha conta</h2>'
+      + '<p><strong>'+esc(d.profile.name||"")+'</strong><br><span class="muted">'+esc(d.profile.email)
+      + (d.profile.whatsapp?' · WhatsApp '+esc(d.profile.whatsapp):'')+'</span></p>'
+      + (notifs.length?'<h3>Avisos</h3>'+notifs.slice(0,10).map(n=>'<p>'+(n.read_at?'':'🆕 ')+esc(n.message)
+          +' <span class="muted">'+new Date(n.created_at).toLocaleString("pt-BR")+'</span></p>').join(""):'')
+      + '</div>'
+      + '<div class="card"><h3>Meus itens anunciados</h3>'
+      + ((d.my_items||[]).length? d.my_items.map(i=>'<div style="border-bottom:1px solid var(--line);padding:12px 0">'
+          +'<strong>'+esc(i.title)+'</strong> · '+(STATUS_LABEL[i.status]||i.status)
+          +'<br><span class="muted">Inicial '+brl(i.start_cents)+' · atual '+brl(i.current_cents)+' · '+i.bids_count+' lance(s) · '+i.duration_days+' dia(s)'
+          +' · taxa '+brl(i.listing_fee_cents)+' ('+(i.fee_status==="confirmed"?"confirmada":"aguardando confirmação")+')'
+          +' · comissão '+pct(i.commission_bps)+'</span>'
+          +(i.status==="live"?countdownHtml(i.ends_at)+'<span class="muted">'+endsLabel(i.ends_at)+'</span>':'')
+          +(i.status==="ended"&&i.winner_name?'<br>🏆 Vencedor: <strong>'+esc(i.winner_name)+'</strong> por '+brl(i.winning_cents)
+              +' · comissão '+brl(i.commission_cents)+' · você fica com '+brl(i.seller_net_cents)
+              +(i.winner_whatsapp?' · <a href="'+whatsLink(i.winner_whatsapp,"Olá! Você venceu meu leilão de "+i.title+". Vamos fechar?")+'" target="_blank" rel="noopener">Chamar no WhatsApp</a>':''):'')
+          +(i.status==="pending"&&d.fee_payment?.owner_pix_key&&i.fee_status!=="confirmed"
+              ?'<br><span class="muted">Pague a taxa de '+brl(i.listing_fee_cents)+' na chave Pix <strong>'+esc(d.fee_payment.owner_pix_key)+'</strong> e envie o comprovante para a plataforma.</span>':'')
+          +'</div>').join("")
+        : '<p class="muted">Você ainda não anunciou nada.</p><button class="btn" onclick="go(\'#/anunciar\')">Anunciar meu item</button>')
+      + '</div>'
+      + '<div class="card"><h3>Meus lances</h3>'
+      + ((d.my_bids||[]).length? '<table><tr><th>Item</th><th>Meu lance</th><th>Situação</th></tr>'
+          + d.my_bids.map(b=>'<tr><td><a href="#/item/'+b.item_id+'">'+esc(b.title)+'</a></td><td>'+brl(b.my_amount_cents)+'</td><td>'
+            +(b.won?"🏆 você venceu":b.status==="ended"?"encerrado":b.winning?"✅ na frente":"⚠️ cobriram seu lance")+'</td></tr>').join("")
+          + '</table>'
+        : '<p class="muted">Você ainda não deu lance em nenhum item.</p><button class="btn alt" onclick="go(\'#/leiloes\')">Ver leilões</button>')
+      + '</div>'
+      + '<div class="card"><h3>Itens que eu venci</h3>'
+      + ((d.won_items||[]).length? d.won_items.map(i=>'<p>🏆 <strong>'+esc(i.title)+'</strong> por '+brl(i.winning_cents)
+          +' · vendedor '+esc(i.seller_name||"")
+          +(i.seller_whatsapp?' · <a href="'+whatsLink(i.seller_whatsapp,"Olá! Venci seu leilão de "+i.title+". Vamos fechar?")+'" target="_blank" rel="noopener">Chamar no WhatsApp</a>':'')
+          +'</p>').join("")
+        : '<p class="muted">Nenhum item vencido ainda.</p>')
+      + '</div>';
+    startCountdowns();
+    if(notifs.some(n=>!n.read_at)){ rpc("leilao_mark_notifications_read").then(()=>{unread=0;renderNav();}).catch(()=>{}); }
+  }catch(e){ $("#app").innerHTML='<div class="card"><p>'+esc(friendly(e))+'</p></div>'; }
+}
+
+// ---------- Admin escondido (só dono logado + senha própria) ----------
+async function viewAdmin(){
+  if(needServer()){ $("#app").innerHTML='<div class="card empty"><h2>Site em ativação</h2></div>'; return; }
+  if(!user){ $("#app").innerHTML='<div class="card empty"><h2>Área restrita</h2><p class="muted">Entre com a conta do dono para continuar.</p><button class="btn" onclick="openAuth(\'login\',\'#/admin\')">Entrar</button></div>'; return; }
+  let st=null; try{ st=(await rpc("leilao_admin_status"))[0]; }catch(e){}
+  if(!st?.is_owner){ $("#app").innerHTML='<div class="card empty"><h2>Área restrita</h2><p class="muted">Esta área é só do dono da plataforma.</p></div>'; return; }
+  if(adminToken) return adminPanel();
+  $("#app").innerHTML='<div class="card" style="max-width:480px;margin:auto"><h2>Admin do dono</h2>'
+    + '<div class="err" id="adErr"></div>'
+    + (st.password_set
+      ? '<label>Senha do Admin</label><input id="adPass" type="password" autocomplete="current-password">'
+        + '<p><button class="btn" style="width:100%" onclick="adminLogin()">Entrar no Admin</button></p>'
+      : '<p class="muted">Primeiro acesso: crie a senha do Admin aqui mesmo no site (mínimo 8 caracteres). Nunca mande essa senha por chat.</p>'
+        + '<label>Nova senha do Admin</label><input id="adPass" type="password" autocomplete="new-password">'
+        + '<label>Repita a senha</label><input id="adPass2" type="password" autocomplete="new-password">'
+        + '<p><button class="btn" style="width:100%" onclick="adminSetup()">Criar senha do Admin</button></p>')
+    + '</div>';
+}
+async function adminSetup(){
+  try{ if($("#adPass").value!==$("#adPass2").value) throw new Error("As senhas não conferem.");
+    await rpc("leilao_admin_setup_password",{p_password:$("#adPass").value});
+    adminToken=await rpc("leilao_admin_login",{p_password:$("#adPass").value});
+    adminPanel();
+  }catch(e){ showErr("#adErr",e); }
+}
+async function adminLogin(){
+  try{ adminToken=await rpc("leilao_admin_login",{p_password:$("#adPass").value}); adminPanel(); }
+  catch(e){ showErr("#adErr",e); }
+}
+async function adminPanel(){
+  $("#app").innerHTML='<p class="muted">Carregando Admin...</p>';
+  let d; try{ d=await rpc("leilao_admin_data",{p_token:adminToken}); }
+  catch(e){ adminToken=null; return viewAdmin(); }
+  const s=d.settings, t=d.totals;
+  const checklist=[
+    ["Senha do Admin criada", true],
+    ["Responsável pela plataforma identificado (rodapé/Termos)", !!s.responsible_name],
+    ["WhatsApp da plataforma cadastrado", !!s.owner_whatsapp],
+    ["Chave Pix cadastrada (receber taxa e comissão)", !!s.owner_pix_key],
+    ["Taxa de anúncio definida ("+brl(s.listing_fee_cents)+" por item)", s.listing_fee_cents>0],
+    ["Comissão definida ("+pct(s.commission_bps)+" do arrematado)", s.commission_bps>0],
+    ["Primeiro item aprovado e no ar", t.items_live+t.items_ended>0]
+  ];
+  const itemRow=i=>{
+    let actions="";
+    if(i.status==="pending"){
+      actions = (i.fee_status!=="confirmed"
+        ? '<button class="btn small green" onclick="adminFee(\''+i.id+'\',true)">Confirmar taxa '+brl(i.listing_fee_cents)+'</button> '
+        : '<button class="btn small alt" onclick="adminFee(\''+i.id+'\',false)">Desfazer taxa</button> '
+          +'<button class="btn small" onclick="adminApprove(\''+i.id+'\')">Aprovar e pôr no ar ('+i.duration_days+' dia(s))</button> ')
+        + '<button class="btn small danger" onclick="adminReject(\''+i.id+'\')">Recusar</button>';
+    } else if(i.status==="live"){
+      actions='<button class="btn small danger" onclick="adminCancel(\''+i.id+'\')">Cancelar leilão</button>';
+    } else if(i.status==="ended"&&i.winner_name){
+      actions=i.commission_status==="received"
+        ? '<button class="btn small alt" onclick="adminCommission(\''+i.id+'\',false)">Comissão recebida ✓ (desfazer)</button>'
+        : '<button class="btn small green" onclick="adminCommission(\''+i.id+'\',true)">Marcar comissão '+brl(i.commission_cents)+' recebida</button>';
+    }
+    return '<div style="border-bottom:1px solid var(--line);padding:12px 0">'
+      +'<strong>'+esc(i.title)+'</strong> · '+(STATUS_LABEL[i.status]||i.status)
+      +'<br><span class="muted">Vendedor '+esc(i.seller_name||"")+' · '+esc(i.seller_email||"")
+      +(i.seller_whatsapp?' · <a href="'+whatsLink(i.seller_whatsapp,"Olá! Sou do Leilão de Produtos, sobre seu item "+i.title+".")+'" target="_blank" rel="noopener">WhatsApp</a>':'')
+      +'<br>Inicial '+brl(i.start_cents)+' · atual '+brl(i.current_cents)+' · '+i.bids_count+' lance(s) · '+i.duration_days+' dia(s)'
+      +' · taxa '+brl(i.listing_fee_cents)+' ('+i.fee_status+') · comissão '+pct(i.commission_bps)+'</span>'
+      +(i.status==="live"?countdownHtml(i.ends_at)+'<span class="muted">'+endsLabel(i.ends_at)+'</span>':'')
+      +(i.winner_name?'<br>🏆 Vencedor '+esc(i.winner_name)+' por '+brl(i.winning_cents)
+          +' · comissão '+brl(i.commission_cents)+' ('+i.commission_status+') · vendedor fica com '+brl(i.seller_net_cents)
+          +(i.winner_whatsapp?' · <a href="'+whatsLink(i.winner_whatsapp,"Olá! Você venceu o leilão de "+i.title+" no Leilão de Produtos.")+'" target="_blank" rel="noopener">WhatsApp do vencedor</a>':''):'')
+      +(actions?'<p class="row">'+actions+'</p>':'')
+      +'</div>';
+  };
+  $("#app").innerHTML='<div class="card"><h2>Admin do dono</h2>'
+    + '<div class="err" id="adErr"></div><div class="ok" id="adOk"></div>'
+    + '<div class="kpis">'
+    + '<div class="kpi">Usuários<b>'+t.users+'</b></div>'
+    + '<div class="kpi">Aguardando aprovação<b>'+t.items_pending+'</b></div>'
+    + '<div class="kpi">Ao vivo<b>'+t.items_live+'</b></div>'
+    + '<div class="kpi">Encerrados<b>'+t.items_ended+'</b></div>'
+    + '<div class="kpi">Lances<b>'+t.bids+'</b></div>'
+    + '<div class="kpi">Taxas confirmadas<b>'+brl(t.fees_confirmed_cents)+'</b></div>'
+    + '<div class="kpi">Taxas aguardando<b>'+brl(t.fees_pending_cents)+'</b></div>'
+    + '<div class="kpi">Total arrematado<b>'+brl(t.gmv_cents)+'</b></div>'
+    + '<div class="kpi">Comissão a receber<b>'+brl(t.commission_receivable_cents)+'</b></div>'
+    + '<div class="kpi">Comissão recebida<b>'+brl(t.commission_received_cents)+'</b></div>'
+    + '</div>'
+    + '<h3>Checklist de lançamento</h3>'
+    + checklist.map(c=>'<p>'+(c[1]?"✅":"⬜")+' '+esc(c[0])+'</p>').join("")
+    + '</div>'
+    + '<div class="card"><h3>Configurações da plataforma</h3>'
+    + '<div class="row"><div style="flex:1"><label>Taxa de anúncio por item (R$)</label><input id="cfgFee" inputmode="decimal" value="'+(s.listing_fee_cents/100).toFixed(2).replace(".",",")+'"></div>'
+    + '<div style="flex:1"><label>Comissão do arrematado (%)</label><input id="cfgCommission" inputmode="decimal" value="'+(s.commission_bps/100).toString().replace(".",",")+'"></div></div>'
+    + '<label>Responsável pela plataforma (nome que aparece no rodapé e nos Termos)</label><input id="cfgResp" value="'+esc(s.responsible_name||"")+'" placeholder="Ex.: nome do dono ou da empresa">'
+    + '<label>WhatsApp da plataforma (suporte)</label><input id="cfgWhats" inputmode="tel" value="'+esc(s.owner_whatsapp||"")+'" placeholder="(84) 99999-9999">'
+    + '<label>Chave Pix da plataforma (receber taxa e comissão)</label><input id="cfgPix" value="'+esc(s.owner_pix_key||"")+'" autocomplete="off">'
+    + '<label>Nome do recebedor do Pix</label><input id="cfgPixName" value="'+esc(s.owner_pix_name||"")+'">'
+    + '<p class="muted">Cole a chave Pix só aqui dentro do Admin, nunca no chat nem no código. Anúncios já postados mantêm os valores da época.</p>'
+    + '<p><button class="btn" onclick="adminSaveSettings()">Salvar configurações</button> '
+    + '<button class="btn alt" onclick="adminLogout()">Bloquear Admin</button></p>'
+    + '<h3>Trocar senha do Admin</h3><label>Nova senha</label><input id="cfgNewPass" type="password" autocomplete="new-password">'
+    + '<p><button class="btn alt" onclick="adminChangePass()">Trocar senha</button></p></div>'
+    + '<div class="card"><h3>Itens (fila de aprovação primeiro)</h3>'
+    + ((d.items||[]).length? d.items.map(itemRow).join("") : '<p class="muted">Nenhum item anunciado ainda.</p>')
+    + '</div>';
+  startCountdowns();
+}
+async function adminCall(fn,args,okMsg){
+  try{ await rpc(fn,Object.assign({p_token:adminToken},args||{}));
+    await loadSettings(); await adminPanel(); if(okMsg) showOk("#adOk",okMsg);
+  }catch(e){ showErr("#adErr",e); }
+}
+const adminFee=(id,ok)=>adminCall("leilao_admin_confirm_fee",{p_id:id,p_confirmed:ok},ok?"Taxa confirmada. Agora aprove para pôr no ar.":"Confirmação desfeita.");
+const adminApprove=id=>{ if(confirm("Aprovar e pôr no ar? A contagem regressiva começa agora.")) adminCall("leilao_admin_approve_item",{p_id:id},"Item no ar! Contagem começando."); };
+const adminReject=id=>{ if(confirm("Recusar este anúncio?")) adminCall("leilao_admin_reject_item",{p_id:id},"Anúncio recusado."); };
+const adminCancel=id=>{ if(confirm("Cancelar este leilão ao vivo?")) adminCall("leilao_admin_cancel_item",{p_id:id},"Leilão cancelado."); };
+const adminCommission=(id,ok)=>adminCall("leilao_admin_mark_commission",{p_id:id,p_received:ok},ok?"Comissão marcada como recebida.":"Marcação desfeita.");
+async function adminSaveSettings(){
+  const fee=parseBRL($("#cfgFee").value);
+  const commissionBps=Math.round(parseFloat(String($("#cfgCommission").value).replace(",","."))*100);
+  if(isNaN(commissionBps)) return showErr("#adErr",new Error("Comissão inválida."));
+  adminCall("leilao_admin_save_settings",{p_listing_fee_cents:fee,p_commission_bps:commissionBps,
+    p_owner_whatsapp:$("#cfgWhats").value,p_owner_pix_key:$("#cfgPix").value,
+    p_owner_pix_name:$("#cfgPixName").value,p_responsible_name:$("#cfgResp").value},"Configurações salvas.");
+}
+async function adminChangePass(){
+  try{ await rpc("leilao_admin_change_password",{p_token:adminToken,p_new:$("#cfgNewPass").value});
+    adminToken=null; alert("Senha trocada. Entre no Admin com a nova senha."); viewAdmin();
+  }catch(e){ showErr("#adErr",e); }
+}
+async function adminLogout(){
+  try{ await rpc("leilao_admin_logout",{p_token:adminToken}); }catch(e){}
+  adminToken=null; go("#/");
+}
+
+// ---------- páginas de texto ----------
+function viewHow(){ $("#app").innerHTML=howItWorksHtml()+simulatorHtml()+faqHtml()
+  +'<div class="card"><h2>Regras da casa</h2><ul>'
+  +'<li>Só o maior lance vence. Não há compra de lances, créditos nem menor lance.</li>'
+  +'<li>Lance dado é compromisso: se vencer, você paga o valor do lance ao vendedor.</li>'
+  +'<li>Vendedor não dá lance no próprio item; lance combinado para inflar preço pode cancelar o leilão e a conta.</li>'
+  +'<li>Foto e descrição têm que ser verdadeiras, com defeitos declarados.</li>'
+  +'<li>Itens proibidos: qualquer coisa ilegal, falsificada, arma ou munição, remédio controlado, documento, dado pessoal de terceiros e item que você não pode vender.</li>'
+  +'<li>Pagamento e entrega são combinados entre vendedor e vencedor; confira o item e prefira local público e seguro.</li>'
+  +'</ul></div>'; runSim(); }
+function viewTerms(){ $("#app").innerHTML='<div class="card"><h2>Termos de uso</h2>'
+  +'<p>O Leilão de Produtos é uma plataforma onde pessoas cadastradas anunciam os próprios itens e outras pessoas cadastradas dão lances. Só o maior lance vence ao fim da contagem regressiva. Não vendemos lances nem créditos e não há menor lance.</p>'
+  +'<p><strong>Custos:</strong> taxa de anúncio de '+brl(settings.listing_fee_cents)+' por item postado, paga por quem anuncia, e comissão de '+pct(settings.commission_bps)+' sobre o valor de cada item arrematado. Os valores vigentes aparecem antes de anunciar e antes de dar lance; anúncios já postados mantêm os valores da época.</p>'
+  +'<p><strong>Anúncio e aprovação:</strong> o item só entra no ar depois que a plataforma confirma a taxa e aprova o anúncio. A duração escolhida (1, 3, 5, 7, 10 ou 15 dias) conta a partir da aprovação. Lance dado nos últimos 2 minutos prorroga o encerramento em 2 minutos.</p>'
+  +'<p><strong>Compromisso:</strong> quem dá lance se compromete a pagar o valor se vencer. Quem anuncia se compromete a entregar o item como descrito. Vendedor não pode dar lance no próprio item. A plataforma pode recusar ou cancelar anúncio irregular e suspender conta que fraudar lance ou não cumprir o fechamento.</p>'
+  +'<p><strong>Pagamento e entrega:</strong> são combinados diretamente entre vendedor e vencedor após o encerramento, usando os contatos liberados aos dois. A plataforma não guarda o dinheiro da venda nem garante a entrega; confira o item antes de pagar e prefira local público e seguro. A taxa e a comissão são acertadas com a plataforma pelos meios indicados no site/Admin, com confirmação manual enquanto não houver meio automático.</p>'
+  +'<p><strong>Itens proibidos:</strong> itens ilegais, falsificados, armas e munições, medicamentos controlados, documentos e dados pessoais de terceiros e qualquer item que o anunciante não tenha direito de vender.</p>'
+  +'<p><strong>Responsável pela plataforma:</strong> '+(settings.responsible_name?esc(settings.responsible_name):'a identificar pelo dono no Admin antes da divulgação pública.')+'</p>'
+  +'<p><strong>Conta:</strong> uma conta por e-mail e por WhatsApp, para maiores de 18 anos. Você é responsável pela sua senha e pelos lances e anúncios da sua conta.</p>'
+  +'</div>'; }
+function viewPrivacy(){ $("#app").innerHTML='<div class="card"><h2>Privacidade</h2>'
+  +'<p>Guardamos os dados necessários para a conta funcionar: nome, e-mail, WhatsApp, anúncios, fotos e lances.</p>'
+  +'<p>Seu nome (primeiro nome) aparece nos seus anúncios e no histórico de lances. Seu WhatsApp só é mostrado para a outra parte quando um leilão seu encerra com vencedor, e para a administração da plataforma.</p>'
+  +'<p>Não vendemos seus dados. Fotos de anúncio ficam visíveis para quem visita o site; não envie documento nem foto sensível como foto de item.</p>'
+  +'<p>Para corrigir ou apagar seus dados, fale com a plataforma pelo canal de suporte indicado no site.</p>'
+  +'</div>'; }
+
+// ---------- roteador ----------
+async function render(){
+  clearInterval(countdownTimer);
+  const hash=location.hash||"#/";
+  $("#hero").style.display = (hash==="#/"||hash==="#") ? "" : "none";
+  window.scrollTo(0,0);
+  if(hash==="#/"||hash==="#") return viewHome();
+  if(hash==="#/leiloes") return viewList();
+  if(hash.startsWith("#/item/")) return viewItem(hash.slice(7));
+  if(hash==="#/anunciar") return viewSell();
+  if(hash==="#/conta") return viewAccount();
+  if(hash==="#/admin") return viewAdmin();
+  if(hash==="#/como-funciona") return viewHow();
+  if(hash==="#/termos") return viewTerms();
+  if(hash==="#/privacidade") return viewPrivacy();
+  return viewHome();
+}
+window.addEventListener("hashchange",render);
+(async function init(){
+  if(!sb) $("#setupBanner").classList.remove("hidden");
+  await loadSettings();
+  await refreshSession();
+  if(sb) sb.auth.onAuthStateChange(async()=>{ await refreshSession(); });
+  render();
+})();
+</script>
+</body></html>
