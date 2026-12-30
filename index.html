@@ -683,17 +683,39 @@ async function submitListing(){
     $("#sellForm").innerHTML='<h3>✅ Anúncio enviado!</h3>'
       + '<p>Agora pague a taxa de anúncio de <strong>'+brl(r.listing_fee_cents)+'</strong> para o item entrar na fila de aprovação. '
       + 'A contagem de '+listingDuration+' dia(s) só começa quando o dono confirmar a taxa e aprovar.</p>'
+      + '<p><button class="btn" onclick="pagarPix(\''+r.item_id+'\',\'taxa\',this)">Pagar taxa no Pix (automático)</button></p>'
+      + '<div id="pixBox-'+r.item_id+'-taxa"></div>'
       + (r.owner_pix_key
         ? '<label>Chave Pix da plataforma'+(r.owner_pix_name?' ('+esc(r.owner_pix_name)+')':'')+'</label>'
           + '<div class="row"><input id="feePix" readonly value="'+esc(r.owner_pix_key)+'" style="flex:2">'
           + '<button class="btn alt" onclick="copyText(\'#feePix\')">Copiar chave</button></div>'
           + '<p class="muted">Pague '+brl(r.listing_fee_cents)+' no seu banco e envie o comprovante'
           + (r.owner_whatsapp?' no <a href="'+whatsLink(r.owner_whatsapp,"Olá! Paguei a taxa de anúncio do meu item no Leilão de Produtos.")+'" target="_blank" rel="noopener">WhatsApp da plataforma</a>':' para a plataforma')
-          + '. A confirmação é manual, pelo dono.</p>'
+          + '. Se pagar pela chave manual, envie o comprovante; pelo botão acima a confirmação é automática.</p>'
         : '<div class="warn" style="margin:10px 0">A chave Pix da plataforma ainda não foi cadastrada pelo dono. Seu anúncio ficou guardado aguardando; o dono confirma a taxa com você'
           + (r.owner_whatsapp?' pelo <a href="'+whatsLink(r.owner_whatsapp,"Olá! Anunciei um item no Leilão de Produtos e quero pagar a taxa.")+'" target="_blank" rel="noopener">WhatsApp</a>':'')+'.</div>')
       + '<p><button class="btn alt" onclick="go(\'#/conta\')">Ver em Minha conta</button></p>';
   }catch(e){ showErr("#sellErr",e); const b=$("#sBtn"); if(b){b.disabled=false;b.textContent="Enviar anúncio";} }
+}
+async function pagarPix(itemId,tipo,btn){
+  const box=document.getElementById("pixBox-"+itemId+"-"+tipo);
+  try{
+    if(btn){btn.disabled=true;btn.textContent="Gerando Pix...";}
+    const {data:{session}}=await sb.auth.getSession();
+    const r=await fetch("/api/criar-cobranca",{method:"POST",
+      headers:{"Content-Type":"application/json","Authorization":"Bearer "+(session?.access_token||"")},
+      body:JSON.stringify({item_id:itemId,tipo})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(d.error||"Não consegui gerar o Pix agora.");
+    if(d.ja_pago){ if(box)box.innerHTML='<p>✅ '+esc(d.mensagem||"Já pago.")+'</p>'; return; }
+    if(box) box.innerHTML='<div style="text-align:center;margin:10px 0">'
+      +(d.qr_imagem?'<img src="'+d.qr_imagem+'" alt="QR Code Pix" style="width:220px;max-width:80%">':'')
+      +'<p><strong>'+brl(d.valor_cents)+'</strong> — pague no Pix que a confirmação é automática, sem enviar comprovante.</p></div>'
+      +'<label>Pix copia e cola</label><div class="row"><input id="pixCC-'+itemId+'" readonly value="'+esc(d.copia_e_cola||"")+'" style="flex:2">'
+      +'<button class="btn alt" onclick="copyText(\'#pixCC-'+itemId+'\')">Copiar</button></div>'
+      +'<p class="muted">Depois de pagar, aguarde alguns segundos e atualize a página: o status muda sozinho.</p>';
+  }catch(e){ if(box)box.innerHTML='<div class="warn">'+esc(e.message||e)+'</div>';
+    if(btn){btn.disabled=false;btn.textContent="Pagar no Pix (automático)";} }
 }
 function copyText(sel){ const el=$(sel); el.select(); navigator.clipboard?.writeText(el.value); alert("Copiado!"); }
 
@@ -737,8 +759,10 @@ async function viewAccount(){
           +(i.status==="ended"&&i.winner_name?'<br>🏆 Vencedor: <strong>'+esc(i.winner_name)+'</strong> por '+brl(i.winning_cents)
               +' · comissão '+brl(i.commission_cents)+' · você fica com '+brl(i.seller_net_cents)
               +(i.winner_whatsapp?' · <a href="'+whatsLink(i.winner_whatsapp,"Olá! Você venceu meu leilão de "+i.title+". Vamos fechar?")+'" target="_blank" rel="noopener">Chamar no WhatsApp</a>':''):'')
-          +(i.status==="pending"&&d.fee_payment?.owner_pix_key&&i.fee_status!=="confirmed"
-              ?'<br><span class="muted">Pague a taxa de '+brl(i.listing_fee_cents)+' na chave Pix <strong>'+esc(d.fee_payment.owner_pix_key)+'</strong> e envie o comprovante para a plataforma.</span>':'')
+          +(i.fee_status!=="confirmed"&&i.status==="pending"
+              ?'<br><button class="btn" onclick="pagarPix(\''+i.id+'\',\'taxa\',this)">Pagar taxa de '+brl(i.listing_fee_cents)+' no Pix (automático)</button><div id="pixBox-'+i.id+'-taxa"></div>':'')
+          +(i.commission_status==="pending"&&i.commission_cents
+              ?'<br><button class="btn" onclick="pagarPix(\''+i.id+'\',\'comissao\',this)">Pagar comissão de '+brl(i.commission_cents)+' no Pix (automático)</button><div id="pixBox-'+i.id+'-comissao"></div>':'')
           +'</div>').join("")
         : '<p class="muted">Você ainda não anunciou nada.</p><button class="btn" onclick="go(\'#/anunciar\')">Anunciar meu item</button>')
       + '</div>'
