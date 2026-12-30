@@ -51,6 +51,9 @@ label{font-weight:700;font-size:14px}.check{display:flex;gap:8px;align-items:fle
 .ok{background:#e7f6ee;color:var(--green);border-radius:12px;padding:12px;margin:10px 0;display:none}
 .warn{background:var(--amber);border:1px solid #f2d492;border-radius:12px;padding:12px;margin:10px auto;max-width:1060px}
 .gallery{display:flex;gap:8px;overflow:auto}.gallery img{height:260px;border-radius:14px;object-fit:cover}
+.itemvideo{width:100%;max-height:420px;border-radius:14px;background:#000;display:block;margin:0 0 12px}
+.adminvideo{width:min(420px,100%);border-radius:12px;background:#000;display:block;margin:8px 0}
+.thumbs video{width:160px;height:100px;object-fit:cover;border-radius:12px;background:#000}
 .thumbs{display:flex;gap:8px;flex-wrap:wrap}.thumbs figure{margin:0;position:relative}.thumbs img{width:84px;height:84px;object-fit:cover;border-radius:12px}
 .thumbs button{position:absolute;top:2px;right:2px;border:0;border-radius:50%;background:#000a;color:#fff;width:24px;height:24px}
 table{width:100%;border-collapse:collapse;font-size:14px;display:block;overflow-x:auto}img{max-width:100%}td,th{padding:8px;border-bottom:1px solid #e6eef7;text-align:left;vertical-align:top}
@@ -66,6 +69,21 @@ details{border-bottom:1px solid var(--line);padding:12px 0}summary{font-weight:8
 .badge{display:inline-block;background:var(--red);color:#fff;border-radius:999px;min-width:20px;text-align:center;font-size:12px;padding:1px 6px;vertical-align:top}
 footer{text-align:center;color:var(--muted);padding:30px 16px}.hidden{display:none!important}
 .empty{text-align:center;padding:44px 18px}.empty .big{font-size:52px}
+.passwrap{position:relative}.passwrap input{padding-right:52px}
+.eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:#eef2f8;border-radius:999px;width:40px;height:36px;font-size:17px;line-height:1}
+.chart{display:flex;align-items:flex-end;gap:4px;height:150px;border-bottom:2px solid var(--line);padding-top:18px}
+.barwrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+.bar{width:100%;max-width:34px;background:linear-gradient(180deg,var(--gold2),var(--gold));border-radius:6px 6px 0 0;min-height:2px}
+.bar.alt{background:linear-gradient(180deg,#7fb0e8,var(--navy2))}
+.barval{font-size:11px;font-weight:800;color:var(--navy2)}
+.barlabels{display:flex;gap:4px;margin-top:5px}.barlabels span{flex:1;text-align:center;font-size:10px;color:var(--muted);min-width:0;overflow:hidden}
+.hbar{display:grid;grid-template-columns:minmax(110px,180px) 1fr 64px;gap:10px;align-items:center;margin:8px 0;font-size:14px}
+.hbar .track{background:#e8f0fa;border-radius:999px;height:16px;overflow:hidden}
+.hbar .fill{background:linear-gradient(90deg,var(--navy2),var(--gold));height:100%;min-width:0;border-radius:999px}
+.hbar b{text-align:right}
+.usercard{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0}
+.usercard summary{font-size:15px}
+.kpi small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
 </style></head><body>
 <header class="top">
   <a class="logo" href="#/">Leilão de <b>Produtos</b></a>
@@ -121,6 +139,11 @@ const sb = CONFIGURED ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPAB
 let user = null, profile = null, isOwner = false, adminToken = null;
 let settings = { listing_fee_cents: CFG.LISTING_FEE_CENTS ?? 390, commission_bps: CFG.COMMISSION_BPS ?? 1000, owner_whatsapp: "", pix_configured: false, responsible_name: "" };
 let unread = 0, countdownTimer = null;
+// retorno do link de recuperação de senha: registrar cedo para não perder
+// o evento quando o Supabase processa o link do e-mail
+if(sb) sb.auth.onAuthStateChange(async(event)=>{
+  if(event==="PASSWORD_RECOVERY"){ await refreshSession(); openRecovery(); }
+});
 
 const CATEGORIES = ["Eletrônicos","Celulares","TVs e áudio","Informática","Games","Eletrodomésticos","Móveis","Veículos e peças","Ferramentas","Esporte e lazer","Moda","Colecionáveis","Outros"];
 const DURATIONS = [1,3,5,7,10,15];
@@ -134,26 +157,104 @@ function parseBRL(v){ v=String(v||"").replace(/[^\d.,]/g,""); if(!v) return 0;
 function go(hash){ if(location.hash===hash) render(); else location.hash=hash; }
 function imgUrl(path){ if(!path) return ""; if(/^https?:\/\//.test(path)) return path;
   return CFG.SUPABASE_URL.replace(/\/$/,"") + "/storage/v1/object/public/leilao-item-photos/" + path; }
+function videoUrl(path){ if(!path) return ""; if(/^https?:\/\//.test(path)) return path;
+  return CFG.SUPABASE_URL.replace(/\/$/,"") + "/storage/v1/object/public/leilao-item-videos/" + path; }
+function itemVideoHtml(i,cls){ if(!i.video_path) return "";
+  return '<video class="'+(cls||"itemvideo")+'" controls playsinline preload="metadata"'
+    + (i.images?.[0]?' poster="'+esc(imgUrl(i.images[0]))+'"':'')
+    + ' src="'+esc(videoUrl(i.video_path))+'"></video>'; }
 function whatsLink(num,msg){ const n=String(num||"").replace(/\D/g,""); if(!n) return "";
   return "https://wa.me/"+n+(msg?"?text="+encodeURIComponent(msg):""); }
 async function rpc(name,args){ const {data,error}=await sb.rpc(name,args||{}); if(error) throw error; return data; }
 function friendly(e){ const m=String(e?.message||e||"");
-  if(m.includes("EMAIL_DUPLICADO")||m.includes("already registered")) return "Este e-mail já tem conta. Entre na conta existente — nem login nem cadastro duplicado.";
-  if(m.includes("WHATSAPP_DUPLICADO")) return "Este WhatsApp já tem conta. Entre na conta existente.";
+  if(m.includes("EMAIL_DUPLICADO")||m.includes("already registered")) return "Este e-mail já tem conta. Não repetimos e-mail: entre na conta existente — nem login nem cadastro duplicado.";
+  if(m.includes("WHATSAPP_DUPLICADO")) return "Este telefone/WhatsApp já tem conta. Não repetimos telefone: entre na conta existente.";
+  if(m.includes("CPF_DUPLICADO")) return "Este CPF já tem conta. Não repetimos CPF: entre na conta existente.";
+  if(m.includes("CPF_INVALIDO")) return "CPF inválido. Confira os números e tente de novo.";
+  if(m.includes("CEP_INVALIDO")) return "CEP inválido. Informe os 8 números do CEP.";
+  if(m.includes("ENDERECO_INCOMPLETO")) return "Endereço incompleto: informe rua, número, bairro e cidade.";
+  if(m.includes("UF_INVALIDA")) return "Escolha o estado (UF) do endereço.";
   if(m.includes("Invalid login credentials")) return "E-mail ou senha errados. Confira e tente de novo.";
-  if(m.includes("COMPLETE_CADASTRO")) return "Complete seu cadastro (nome, WhatsApp e termos) para continuar.";
+  if(m.includes("COMPLETE_CADASTRO")) return "Complete seu cadastro (nome, WhatsApp, CPF e endereço) para continuar.";
   if(m.includes("VENDEDOR_NAO_DA_LANCE")) return "Você não pode dar lance no seu próprio item.";
   if(m.includes("LANCE_MINIMO")) return "Lance abaixo do mínimo. Veja o lance mínimo na tela e tente de novo.";
   if(m.includes("LEILAO_ENCERRADO")) return "Este leilão já encerrou.";
   if(m.includes("TAXA_NAO_CONFIRMADA")) return "Confirme a taxa de anúncio antes de aprovar o item.";
   if(m.includes("SENHA_ERRADA")) return "Senha do Admin errada.";
   if(m.includes("ADMIN_BLOQUEADO")) return "Admin bloqueado por 15 minutos após tentativas erradas.";
+  if(m.includes("MAXIMO_5_FOTOS")) return "Máximo de 5 fotos por item.";
+  if(m.includes("VIDEO_INVALIDO")) return "Vídeo inválido: envie 1 vídeo MP4, WebM ou MOV de até 50 MB.";
   if(m.includes("ACESSO_NAO_AUTORIZADO")) return "Acesso não autorizado.";
   return m || "Algo deu errado. Tente de novo."; }
 function needServer(){ if(sb) return false;
   alert("Site em ativação: o servidor ainda não foi ligado, então cadastro, anúncios e lances não estão abertos."); return true; }
 function needLogin(next){ if(user) return false; openAuth("login",next); return true; }
 
+// ---------- senha visível (olho mostrar/ocultar) ----------
+function passwordField(id,label,autocomplete){
+  return '<label>'+label+'</label><div class="passwrap">'
+    + '<input id="'+id+'" type="password" autocomplete="'+autocomplete+'">'
+    + '<button type="button" class="eye" aria-label="Mostrar senha" title="Mostrar/ocultar senha" onclick="togglePass(\''+id+'\',this)">👁️</button></div>';
+}
+function togglePass(id,btn){
+  const el=document.getElementById(id); if(!el) return;
+  const show=el.type==="password";
+  el.type=show?"text":"password";
+  btn.textContent=show?"🙈":"👁️";
+  btn.setAttribute("aria-label",show?"Ocultar senha":"Mostrar senha");
+  el.focus();
+}
+// ---------- cadastro completo: CPF e endereço ----------
+const UFS=["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
+const onlyDigits=v=>String(v||"").replace(/\D/g,"");
+function validCpf(v){
+  const c=onlyDigits(v);
+  if(c.length!==11||/^(\d)\1{10}$/.test(c)) return false;
+  let s=0; for(let i=0;i<9;i++) s+=Number(c[i])*(10-i);
+  let d=(s*10)%11; if(d===10) d=0; if(d!==Number(c[9])) return false;
+  s=0; for(let i=0;i<10;i++) s+=Number(c[i])*(11-i);
+  d=(s*10)%11; if(d===10) d=0; return d===Number(c[10]);
+}
+function fmtCpf(v){ const c=onlyDigits(v); if(c.length!==11) return v||"—";
+  return c.slice(0,3)+"."+c.slice(3,6)+"."+c.slice(6,9)+"-"+c.slice(9); }
+function fmtCep(v){ const c=onlyDigits(v); if(c.length!==8) return v||"—";
+  return c.slice(0,5)+"-"+c.slice(5); }
+function maskCpf(el){ const c=onlyDigits(el.value).slice(0,11);
+  el.value=c.replace(/(\d{3})(\d)/,"$1.$2").replace(/(\d{3})(\d)/,"$1.$2").replace(/(\d{3})(\d{1,2})$/,"$1-$2"); }
+function maskCep(el){ const c=onlyDigits(el.value).slice(0,8);
+  el.value=c.length>5?c.slice(0,5)+"-"+c.slice(5):c; }
+function profileComplete(pr){
+  return !!(pr && pr.whatsapp && pr.terms_accepted_at && validCpf(pr.cpf||"")
+    && onlyDigits(pr.cep).length===8 && pr.street && pr.street_number
+    && pr.neighborhood && pr.city && UFS.includes(String(pr.uf||"").toUpperCase()));
+}
+function addressFieldsHtml(prefix,v){
+  v=v||{};
+  return '<div class="row"><div style="flex:1"><label>CEP</label>'
+    + '<input id="'+prefix+'Cep" inputmode="numeric" placeholder="00000-000" autocomplete="postal-code" value="'+esc(fmtCep(v.cep)==="—"?"":fmtCep(v.cep))+'" oninput="maskCep(this)"></div>'
+    + '<div style="flex:2"><label>Rua</label><input id="'+prefix+'Street" autocomplete="street-address" value="'+esc(v.street||"")+'"></div>'
+    + '<div style="flex:1"><label>Número</label><input id="'+prefix+'Number" value="'+esc(v.street_number||"")+'"></div></div>'
+    + '<label>Complemento (opcional)</label><input id="'+prefix+'Complement" value="'+esc(v.complement||"")+'" placeholder="Ex.: apto 101, casa, bloco B">'
+    + '<div class="row"><div style="flex:2"><label>Bairro</label><input id="'+prefix+'Neighborhood" value="'+esc(v.neighborhood||"")+'"></div>'
+    + '<div style="flex:2"><label>Cidade</label><input id="'+prefix+'City" autocomplete="address-level2" value="'+esc(v.city||"")+'"></div>'
+    + '<div style="flex:1"><label>UF</label><select id="'+prefix+'Uf"><option value="">UF</option>'
+    + UFS.map(u=>'<option'+(String(v.uf||"").toUpperCase()===u?" selected":"")+'>'+u+'</option>').join("")
+    + '</select></div></div>';
+}
+function readAddress(prefix){
+  const a={ cep:onlyDigits($("#"+prefix+"Cep").value),
+    street:$("#"+prefix+"Street").value.trim(),
+    street_number:$("#"+prefix+"Number").value.trim(),
+    complement:$("#"+prefix+"Complement").value.trim(),
+    neighborhood:$("#"+prefix+"Neighborhood").value.trim(),
+    city:$("#"+prefix+"City").value.trim(),
+    uf:$("#"+prefix+"Uf").value };
+  if(a.cep.length!==8) throw new Error("CEP inválido. Informe os 8 números do CEP.");
+  if(!a.street||!a.street_number||!a.neighborhood||!a.city)
+    throw new Error("Endereço incompleto: informe rua, número, bairro e cidade.");
+  if(!UFS.includes(a.uf)) throw new Error("Escolha o estado (UF) do endereço.");
+  return a;
+}
 function openModal(html){ $("#sheet").innerHTML = '<button class="x" onclick="closeModal()">×</button>' + html; $("#modal").classList.add("open"); }
 function closeModal(){ $("#modal").classList.remove("open"); }
 $("#modal").addEventListener("click", e => { if(e.target.id==="modal") closeModal(); });
@@ -199,13 +300,16 @@ function openAuth(mode,next){
   openModal('<h2>'+(signup?"Criar conta grátis":"Entrar")+'</h2>'
     + '<div class="err" id="authErr"></div><div class="ok" id="authOk"></div>'
     + (signup ? '<label>Nome completo</label><input id="auName" autocomplete="name">'
+              + '<label>CPF</label><input id="auCpf" inputmode="numeric" placeholder="000.000.000-00" oninput="maskCpf(this)">'
               + '<label>WhatsApp (com DDD)</label><input id="auWhats" inputmode="tel" placeholder="(84) 99999-9999" autocomplete="tel">' : '')
     + '<label>E-mail</label><input id="auEmail" type="email" autocomplete="email">'
-    + '<label>Senha</label><input id="auPass" type="password" autocomplete="'+(signup?"new-password":"current-password")+'">'
-    + (signup ? '<label class="check"><input type="checkbox" id="auTerms"> Li e aceito os <a href="#/termos" onclick="closeModal()">Termos de uso</a> e a <a href="#/privacidade" onclick="closeModal()">Privacidade</a>. Tenho 18 anos ou mais.</label>' : '')
+    + passwordField("auPass","Senha",signup?"new-password":"current-password")
+    + (signup ? '<h3>Onde você mora</h3>' + addressFieldsHtml("au")
+              + '<p class="muted">CPF e endereço são pedidos para identificação e fechamento do leilão. Só a administração da plataforma vê esses dados — nunca aparecem na vitrine nem para outro usuário.</p>'
+              + '<label class="check"><input type="checkbox" id="auTerms"> Li e aceito os <a href="#/termos" onclick="closeModal()">Termos de uso</a> e a <a href="#/privacidade" onclick="closeModal()">Privacidade</a>. Tenho 18 anos ou mais.</label>' : '')
     + '<p><button class="btn" style="width:100%" onclick="doAuth(\''+mode+'\',\''+esc(next||"")+'\')">'+(signup?"Criar conta":"Entrar")+'</button></p>'
     + (signup
-      ? '<p class="muted">Já tem conta? <a href="#" onclick="openAuth(\'login\',\''+esc(next||"")+'\');return false">Entrar</a>. Um e-mail e um WhatsApp = uma conta só, sem duplicar. Quem já tem conta na MAGAZULI entra com o mesmo e-mail e senha, sem cadastrar de novo.</p>'
+      ? '<p class="muted">Já tem conta? <a href="#" onclick="openAuth(\'login\',\''+esc(next||"")+'\');return false">Entrar</a>. Um e-mail, um telefone/WhatsApp e um CPF = uma conta só, sem repetir nem duplicar. Quem já tem conta entra com o mesmo e-mail e senha, sem cadastrar de novo.</p>'
       : '<p class="muted">Ainda não tem conta? <a href="#" onclick="openAuth(\'signup\',\''+esc(next||"")+'\');return false">Criar conta grátis</a> · <a href="#" onclick="forgotPass();return false">Esqueci minha senha</a></p>'));
 }
 async function doAuth(mode,next){
@@ -213,44 +317,98 @@ async function doAuth(mode,next){
     const email = $("#auEmail").value.trim(), pass = $("#auPass").value;
     if(mode==="signup"){
       const name=$("#auName").value.trim(), whats=$("#auWhats").value.trim();
+      const cpf=onlyDigits($("#auCpf").value);
       if(name.length<3) throw new Error("Informe seu nome completo.");
+      if(!validCpf(cpf)) throw new Error("CPF inválido. Confira os números e tente de novo.");
       if(whats.replace(/\D/g,"").length<10) throw new Error("Informe um WhatsApp válido com DDD.");
       if(pass.length<8) throw new Error("A senha precisa de pelo menos 8 caracteres.");
+      const addr=readAddress("au");
       if(!$("#auTerms").checked) throw new Error("Aceite os Termos de uso para criar a conta.");
+      // não repetir e-mail, telefone nem CPF: confere antes de cadastrar
+      // para a mensagem na tela ser clara (o banco também recusa duplicado)
+      try{
+        const conf=await rpc("leilao_signup_conflicts",{p_email:email,p_whatsapp:whats,p_cpf:cpf});
+        if(conf?.email) throw new Error("Este e-mail já tem conta. Não repetimos e-mail: toque em Entrar e use a mesma senha.");
+        if(conf?.whatsapp) throw new Error("Este telefone/WhatsApp já tem conta. Não repetimos telefone: entre na conta existente.");
+        if(conf?.cpf) throw new Error("Este CPF já tem conta. Não repetimos CPF: entre na conta existente.");
+      }catch(e){ if(/já tem conta/.test(e.message)) throw e; }
       const {data,error} = await sb.auth.signUp({email,password:pass,
-        options:{data:{name,whatsapp:whats,terms:"true"}}});
+        options:{ emailRedirectTo:location.origin+location.pathname,
+          data:Object.assign({name,whatsapp:whats,cpf,terms:"true"},addr)}});
       if(error) throw error;
       if(data.user && Array.isArray(data.user.identities) && data.user.identities.length===0){
-        showOk("#authOk","Este e-mail já tem conta (vale a mesma da MAGAZULI). Toque em Entrar e use a mesma senha — sem cadastro duplicado."); return; }
+        showOk("#authOk","Este e-mail já tem conta. Toque em Entrar e use a mesma senha — sem repetir e-mail nem cadastro duplicado."); return; }
       if(!data.session){ showOk("#authOk","Conta criada. Confirme pelo e-mail que enviamos e depois entre."); return; }
     } else {
       const {error} = await sb.auth.signInWithPassword({email,password:pass});
       if(error) throw error;
     }
     closeModal(); await refreshSession();
-    if(!profile || !profile.whatsapp || !profile.terms_accepted_at){ openCompleteProfile(next); return; }
+    if(!profileComplete(profile)){ openCompleteProfile(next); return; }
     if(next) go(next); else render();
   }catch(e){ showErr("#authErr",e); }
 }
 async function forgotPass(){
   try{ const email=$("#auEmail").value.trim();
-    if(!email) throw new Error("Digite seu e-mail primeiro.");
-    const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+    if(!email) throw new Error("Digite seu e-mail primeiro, depois toque em Esqueci minha senha.");
+    // o link do e-mail volta para a origem deste site
+    // (https://leilao-de-produtos.vercel.app) e abre a tela de nova senha
+    const {error}=await sb.auth.resetPasswordForEmail(email,
+      {redirectTo:location.origin+location.pathname});
     if(error) throw error;
-    showOk("#authOk","Se esse e-mail tiver conta, enviamos o link para trocar a senha.");
+    showOk("#authOk","Se esse e-mail tiver conta, enviamos o link de recuperação. Abra o e-mail, toque no link e defina a nova senha aqui no site.");
   }catch(e){ showErr("#authErr",e); }
 }
+// retorno do link de recuperação: sessão de recovery -> nova senha na tela
+let recoveryPending = /type=recovery/.test(location.hash);
+function openRecovery(){
+  recoveryPending=false;
+  openModal('<h2>Definir nova senha</h2>'
+    + '<p class="muted">Você chegou pelo link de recuperação do e-mail. Escolha a nova senha da sua conta.</p>'
+    + '<div class="err" id="recErr"></div><div class="ok" id="recOk"></div>'
+    + passwordField("recPass","Nova senha","new-password")
+    + passwordField("recPass2","Repita a nova senha","new-password")
+    + '<p><button class="btn" style="width:100%" onclick="doRecovery()">Salvar nova senha</button></p>');
+}
+async function doRecovery(){
+  try{
+    const pass=$("#recPass").value;
+    if(pass.length<8) throw new Error("A senha precisa de pelo menos 8 caracteres.");
+    if(pass!==$("#recPass2").value) throw new Error("As senhas não conferem.");
+    const {error}=await sb.auth.updateUser({password:pass});
+    if(error) throw error;
+    showOk("#recOk","Senha trocada! Você já está dentro da sua conta.");
+    await refreshSession();
+    setTimeout(()=>{ closeModal();
+      if(!profileComplete(profile)) openCompleteProfile("#/conta"); else go("#/conta");
+    },900);
+  }catch(e){ showErr("#recErr",e); }
+}
 function openCompleteProfile(next){
-  openModal('<h2>Complete seu cadastro</h2><p class="muted">Precisamos do seu WhatsApp para vendedor e vencedor se falarem no fechamento.</p>'
+  const v=profile||{};
+  openModal('<h2>Complete seu cadastro</h2>'
+    +'<p class="muted">Para anunciar e dar lance precisamos do cadastro completo: nome, CPF, WhatsApp e onde você mora. CPF e endereço só a administração da plataforma vê — nunca aparecem na vitrine nem para outro usuário.</p>'
     +'<div class="err" id="cpErr"></div>'
-    +'<label>Nome completo</label><input id="cpName" value="'+esc(profile?.name||"")+'">'
-    +'<label>WhatsApp (com DDD)</label><input id="cpWhats" inputmode="tel" placeholder="(84) 99999-9999">'
-    +'<label class="check"><input type="checkbox" id="cpTerms"> Aceito os Termos de uso e a Privacidade. Tenho 18 anos ou mais.</label>'
+    +'<label>Nome completo</label><input id="cpName" autocomplete="name" value="'+esc(v.name||"")+'">'
+    +'<label>CPF</label><input id="cpCpf" inputmode="numeric" placeholder="000.000.000-00" oninput="maskCpf(this)" value="'+esc(v.cpf?fmtCpf(v.cpf):"")+'">'
+    +'<label>WhatsApp (com DDD)</label><input id="cpWhats" inputmode="tel" placeholder="(84) 99999-9999" value="'+esc(v.whatsapp||"")+'">'
+    +'<h3>Onde você mora</h3>'+addressFieldsHtml("cp",v)
+    +'<label class="check"><input type="checkbox" id="cpTerms"'+(v.terms_accepted_at?" checked":"")+'> Aceito os Termos de uso e a Privacidade. Tenho 18 anos ou mais.</label>'
     +'<p><button class="btn" style="width:100%" onclick="doCompleteProfile(\''+esc(next||"")+'\')">Salvar e continuar</button></p>');
 }
 async function doCompleteProfile(next){
-  try{ if(!$("#cpTerms").checked) throw new Error("Aceite os Termos de uso para continuar.");
-    await rpc("leilao_complete_profile",{p_name:$("#cpName").value,p_whatsapp:$("#cpWhats").value});
+  try{
+    if($("#cpName").value.trim().length<3) throw new Error("Informe seu nome completo.");
+    const cpf=onlyDigits($("#cpCpf").value);
+    if(!validCpf(cpf)) throw new Error("CPF inválido. Confira os números e tente de novo.");
+    if($("#cpWhats").value.replace(/\D/g,"").length<10) throw new Error("Informe um WhatsApp válido com DDD.");
+    const addr=readAddress("cp");
+    if(!$("#cpTerms").checked) throw new Error("Aceite os Termos de uso para continuar.");
+    await rpc("leilao_complete_profile_v2",Object.assign({
+      p_name:$("#cpName").value,p_whatsapp:$("#cpWhats").value,p_cpf:cpf},
+      {p_cep:addr.cep,p_street:addr.street,p_street_number:addr.street_number,
+       p_complement:addr.complement,p_neighborhood:addr.neighborhood,
+       p_city:addr.city,p_uf:addr.uf}));
     closeModal(); await refreshSession(); if(next) go(next); else render();
   }catch(e){ showErr("#cpErr",e); }
 }
@@ -298,6 +456,7 @@ function itemCard(i){
   return '<div class="card item">'
     + (i.images?.[0] ? '<img class="cover" src="'+esc(imgUrl(i.images[0]))+'" alt="'+esc(i.title)+'">' : '<div class="noimg">🔨</div>')
     + '<div class="body"><span class="tag">'+esc(i.category)+'</span> <span class="tag">'+esc(i.condition)+'</span>'
+    + (i.has_video||i.video_path ? ' <span class="tag">▶ tem vídeo</span>' : '')
     + (live && new Date(i.ends_at)-Date.now()<24*3600*1000 ? ' <span class="tag hot">acabando</span>' : '')
     + (!live ? ' <span class="tag ended">encerrado</span>' : '')
     + '<h3>'+esc(i.title)+'</h3>'
@@ -331,7 +490,7 @@ function runSim(){
 }
 function howItWorksHtml(){
   return '<div class="card"><h2>Como funciona</h2><div class="steps">'
-    + '<div class="step"><b class="num">1</b><h3>Anuncie seu item</h3><p>Item de valor alto ou baixo: foto, descrição, preço inicial e duração de 1, 3, 5, 7, 10 ou 15 dias. Taxa de '+brl(settings.listing_fee_cents)+' por item postado.</p></div>'
+    + '<div class="step"><b class="num">1</b><h3>Anuncie seu item</h3><p>Item de valor alto ou baixo: até 5 fotos e 1 vídeo do item, descrição, preço inicial e duração de 1, 3, 5, 7, 10 ou 15 dias. Taxa de '+brl(settings.listing_fee_cents)+' por item postado.</p></div>'
     + '<div class="step"><b class="num">2</b><h3>Contagem regressiva</h3><p>Aprovado o item, o relógio começa e as pessoas cadastradas dão lances vendo dias, horas, minutos e segundos. Lance no fim prorroga 2 minutos.</p></div>'
     + '<div class="step"><b class="num">3</b><h3>Maior lance leva</h3><p>Quando zera, o maior lance arremata. A plataforma fica com '+pct(settings.commission_bps)+' da venda e vendedor e vencedor se falam para fechar pagamento e entrega.</p></div>'
     + '</div><p class="muted">Exemplo: uma TV anunciada por R$ 15 com 10 dias de contagem — durante os 10 dias o pessoal vai dando lance e o maior leva. É só um exemplo de funcionamento.</p></div>';
@@ -357,6 +516,7 @@ function faqHtml(){
     + q("Quando começa a contagem regressiva?","Quando o dono da plataforma confirma a taxa e aprova o item. A espera da aprovação não come os dias que você escolheu (1, 3, 5, 7, 10 ou 15 dias).")
     + q("E se derem lance no último segundo?","O leilão prorroga 2 minutos a cada lance dado no fim, para ninguém perder por lance de última hora.")
     + q("Como pago e recebo o item?","Ao encerrar, vendedor e vencedor recebem o contato um do outro e fecham pagamento e entrega entre si. Confira o item e combine em local seguro. A comissão da plataforma é acertada com o dono.")
+    + q("Quantas fotos e vídeo posso postar?","Cada item pode ter até 5 fotos reais e 1 vídeo opcional (MP4, WebM ou MOV, até 50 MB; MP4 é o formato que toca em mais aparelhos). O vídeo aparece na página do item para quem for dar lance conferir o estado dele.")
     + q("Posso dar lance no meu próprio item?","Não. O sistema bloqueia lance do vendedor no próprio item.")
     + '</div>';
 }
@@ -390,6 +550,7 @@ async function viewItem(id){
     const live=i.status==="live";
     const commission=Math.round(i.current_cents*settings.commission_bps/10000);
     $("#app").innerHTML='<p><a href="#/leiloes">← Voltar aos leilões</a></p><div class="card">'
+      + itemVideoHtml(i)
       + (i.images?.length?'<div class="gallery">'+i.images.map(p=>'<img src="'+esc(imgUrl(p))+'" alt="'+esc(i.title)+'">').join("")+'</div>':'<div class="noimg" style="border-radius:14px">🔨</div>')
       + '<p><span class="tag">'+esc(i.category)+'</span> <span class="tag">'+esc(i.condition)+'</span>'
       + (live?' <span class="tag">ao vivo · '+i.duration_days+' dia(s) de leilão</span>':' <span class="tag ended">encerrado</span>')+'</p>'
@@ -421,7 +582,7 @@ async function viewItem(id){
 async function placeBid(){
   if(needServer()) return;
   if(needLogin("#/item/"+currentItem.id)) return;
-  if(!profile || !profile.whatsapp || !profile.terms_accepted_at){ openCompleteProfile("#/item/"+currentItem.id); return; }
+  if(!profileComplete(profile)){ openCompleteProfile("#/item/"+currentItem.id); return; }
   try{
     if(!$("#bidRules").checked) throw new Error("Confirme que entendeu as regras do lance.");
     const cents=parseBRL($("#bidValue").value);
@@ -435,13 +596,13 @@ async function placeBid(){
 }
 
 // ---------- anunciar item ----------
-let listingPhotos=[], listingDuration=10;
+let listingPhotos=[], listingVideo=null, listingDuration=10;
 function viewSell(){
   if(needServer()){ $("#app").innerHTML='<div class="card empty"><div class="big">🔨</div><h2>Site em ativação</h2><p class="muted">Os anúncios abrem assim que o servidor for ligado.</p></div>'; return; }
   if(needLogin("#/anunciar")){ $("#app").innerHTML='<div class="card empty"><h2>Entre para anunciar</h2><p class="muted">Cadastro grátis, um e-mail e um WhatsApp por conta.</p></div>'; return; }
-  if(!profile || !profile.whatsapp || !profile.terms_accepted_at){
-    $("#app").innerHTML='<div class="card empty"><h2>Complete seu cadastro</h2><p class="muted">Falta seu WhatsApp e o aceite dos termos para anunciar.</p><button class="btn" onclick="openCompleteProfile(\'#/anunciar\')">Completar agora</button></div>'; return; }
-  listingPhotos=[]; listingDuration=10;
+  if(!profileComplete(profile)){
+    $("#app").innerHTML='<div class="card empty"><h2>Complete seu cadastro</h2><p class="muted">Falta completar nome, WhatsApp, CPF e endereço para anunciar.</p><button class="btn" onclick="openCompleteProfile(\'#/anunciar\')">Completar agora</button></div>'; return; }
+  listingPhotos=[]; listingVideo=null; listingDuration=10;
   $("#app").innerHTML='<div class="card"><h2>Anunciar meu item</h2>'
     + '<p class="muted">Taxa de <strong>'+brl(settings.listing_fee_cents)+' por item postado</strong> e comissão de <strong>'+pct(settings.commission_bps)+' se arrematar</strong>. '
     + 'Exemplo: vendido por R$ 500 = plataforma ganha R$ 53,90 e você fica com R$ 446,10. '
@@ -453,24 +614,48 @@ function viewSell(){
     + CATEGORIES.map(c=>'<option>'+esc(c)+'</option>').join("")+'</select></div>'
     + '<div style="flex:1"><label>Estado</label><select id="sCond"><option value="usado">Usado</option><option value="seminovo">Seminovo</option><option value="novo">Novo</option></select></div>'
     + '<div style="flex:1"><label>Cidade/UF</label><input id="sCity" placeholder="Ex.: Natal/RN"></div></div>'
-    + '<label>Fotos (até 4, foto real do item)</label><input id="sPhotos" type="file" accept="image/*" multiple onchange="pickPhotos(this)">'
+    + '<label>Fotos (até 5, foto real do item)</label><input id="sPhotos" type="file" accept="image/*" multiple onchange="pickPhotos(this)">'
     + '<div class="thumbs" id="sThumbs"></div>'
+    + '<label>Vídeo do item (opcional, 1 vídeo MP4, WebM ou MOV, até 50 MB — MP4 toca em mais aparelhos)</label>'
+    + '<input id="sVideo" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" onchange="pickVideo(this)">'
+    + '<div class="thumbs" id="sVideoThumb"></div>'
     + '<div class="row"><div style="flex:1"><label>Preço inicial (R$)</label><input id="sStart" inputmode="decimal" placeholder="Ex.: 15,00"></div>'
     + '<div style="flex:1"><label>Incremento mínimo (R$)</label><input id="sInc" inputmode="decimal" value="1,00"></div></div>'
     + '<label>Duração do leilão</label><div class="durs" id="sDurs">'
     + DURATIONS.map(d=>'<button type="button" data-d="'+d+'" class="'+(d===10?"on":"")+'" onclick="pickDuration('+d+')">'+d+(d===1?" dia":" dias")+'</button>').join("")
     + '</div><p class="muted">A contagem regressiva (dias, horas, minutos e segundos) começa quando o item for aprovado e entrar no ar.</p>'
-    + '<label class="check"><input type="checkbox" id="sRules"> O item é meu, a foto e a descrição são verdadeiras e não é item proibido (nada ilegal, falsificado, arma, remédio controlado ou documento de outra pessoa).</label>'
+    + '<label class="check"><input type="checkbox" id="sRules"> O item é meu, as fotos, o vídeo e a descrição são verdadeiros e não é item proibido (nada ilegal, falsificado, arma, remédio controlado ou documento de outra pessoa).</label>'
     + '<p><button class="btn" style="width:100%" id="sBtn" onclick="submitListing()">Enviar anúncio</button></p>'
     + '</div></div>';
 }
 function pickDuration(d){ listingDuration=d;
   document.querySelectorAll("#sDurs button").forEach(b=>b.classList.toggle("on",Number(b.dataset.d)===d)); }
-function pickPhotos(input){
-  listingPhotos=[...input.files].slice(0,4);
-  $("#sThumbs").innerHTML=listingPhotos.map(f=>'<figure><img src="'+URL.createObjectURL(f)+'"></figure>').join("");
-  if(input.files.length>4) alert("Máximo de 4 fotos. Ficaram as 4 primeiras.");
+const MAX_PHOTOS=5, MAX_VIDEO_BYTES=50*1024*1024;
+const VIDEO_TYPES={"video/mp4":"mp4","video/webm":"webm","video/quicktime":"mov"};
+function renderPhotoThumbs(){
+  $("#sThumbs").innerHTML=listingPhotos.map((f,idx)=>'<figure><img src="'+URL.createObjectURL(f)+'">'
+    +'<button type="button" title="Remover foto" onclick="removePhoto('+idx+')">×</button></figure>').join("");
 }
+function pickPhotos(input){
+  const files=[...input.files].filter(f=>f.type.startsWith("image/"));
+  if(files.length!==input.files.length) alert("Só fotos entram aqui. Arquivo que não é foto foi ignorado.");
+  listingPhotos=[...listingPhotos,...files].slice(0,MAX_PHOTOS);
+  if(listingPhotos.length>=MAX_PHOTOS && files.length) alert("Máximo de 5 fotos por item.");
+  input.value=""; renderPhotoThumbs();
+}
+function removePhoto(idx){ listingPhotos.splice(idx,1); renderPhotoThumbs(); }
+function videoExt(f){ return VIDEO_TYPES[f.type] || ((f.name.split(".").pop()||"").toLowerCase()); }
+function pickVideo(input){
+  const f=input.files[0]; input.value="";
+  if(!f) return;
+  if(!["mp4","webm","mov"].includes(videoExt(f))){ alert("Vídeo inválido: envie 1 vídeo MP4, WebM ou MOV."); return; }
+  if(f.size>MAX_VIDEO_BYTES){ alert("Vídeo grande demais: máximo de 50 MB. Grave mais curto ou com qualidade menor."); return; }
+  listingVideo=f;
+  $("#sVideoThumb").innerHTML='<figure><video src="'+URL.createObjectURL(f)+'" controls playsinline preload="metadata"></video>'
+    +'<button type="button" title="Remover vídeo" onclick="removeVideo()">×</button></figure>'
+    +'<span class="muted">'+esc(f.name)+' ('+(f.size/1048576).toFixed(1).replace(".",",")+' MB)</span>';
+}
+function removeVideo(){ listingVideo=null; $("#sVideoThumb").innerHTML=""; }
 async function submitListing(){
   try{
     if(!$("#sRules").checked) throw new Error("Confirme que o item é seu e não é proibido.");
@@ -485,9 +670,15 @@ async function submitListing(){
       const {error}=await sb.storage.from("leilao-item-photos").upload(path,f,{contentType:f.type});
       if(error) throw error; paths.push(path);
     }
+    let videoPath=null;
+    if(listingVideo){
+      videoPath=user.id+"/"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+videoExt(listingVideo);
+      const {error}=await sb.storage.from("leilao-item-videos").upload(videoPath,listingVideo,{contentType:listingVideo.type||"video/mp4"});
+      if(error) throw error;
+    }
     const r=(await rpc("leilao_create_listing",{
       p_title:$("#sTitle").value,p_description:$("#sDesc").value,p_category:$("#sCat").value,
-      p_condition:$("#sCond").value,p_city:$("#sCity").value,p_images:paths,
+      p_condition:$("#sCond").value,p_city:$("#sCity").value,p_images:paths,p_video_path:videoPath,
       p_start_cents:start,p_increment_cents:inc,p_duration_days:listingDuration}))[0];
     $("#sellForm").innerHTML='<h3>✅ Anúncio enviado!</h3>'
       + '<p>Agora pague a taxa de anúncio de <strong>'+brl(r.listing_fee_cents)+'</strong> para o item entrar na fila de aprovação. '
@@ -515,12 +706,21 @@ async function viewAccount(){
   try{
     const d=await rpc("leilao_my_data"); profile=d.profile;
     if(!d.profile){
-      $("#app").innerHTML='<div class="card empty"><h2>Complete seu cadastro</h2><p class="muted">Sua conta já existe. Falta nome, WhatsApp e aceite dos termos para usar o leilão.</p><button class="btn" onclick="openCompleteProfile(\'#/conta\')">Completar agora</button></div>';
+      $("#app").innerHTML='<div class="card empty"><h2>Complete seu cadastro</h2><p class="muted">Sua conta já existe. Falta nome, WhatsApp, CPF e endereço para anunciar e dar lance.</p><button class="btn" onclick="openCompleteProfile(\'#/conta\')">Completar agora</button></div>';
       return; }
     const notifs=d.notifications||[];
     $("#app").innerHTML='<div class="card"><h2>Minha conta</h2>'
       + '<p><strong>'+esc(d.profile.name||"")+'</strong><br><span class="muted">'+esc(d.profile.email)
-      + (d.profile.whatsapp?' · WhatsApp '+esc(d.profile.whatsapp):'')+'</span></p>'
+      + (d.profile.whatsapp?' · WhatsApp '+esc(d.profile.whatsapp):'')
+      + (d.profile.cpf?'<br>CPF '+esc(fmtCpf(d.profile.cpf)):'')
+      + (d.profile.street?'<br>'+esc(d.profile.street)+', '+esc(d.profile.street_number||"")
+          +(d.profile.complement?' · '+esc(d.profile.complement):'')
+          +' · '+esc(d.profile.neighborhood||"")+' · '+esc(d.profile.city||"")+'/'+esc(d.profile.uf||"")
+          +' · CEP '+esc(fmtCep(d.profile.cep)):'')
+      + '</span></p>'
+      + (!profileComplete(d.profile)
+          ? '<div class="warn" style="margin:10px 0">Cadastro incompleto: complete CPF e endereço para poder anunciar e dar lance.</div>'
+            + '<p><button class="btn" onclick="openCompleteProfile(\'#/conta\')">Completar cadastro agora</button></p>' : '')
       + (notifs.length?'<h3>Avisos</h3>'+notifs.slice(0,10).map(n=>'<p>'+(n.read_at?'':'🆕 ')+esc(n.message)
           +' <span class="muted">'+new Date(n.created_at).toLocaleString("pt-BR")+'</span></p>').join(""):'')
       + '</div>'
@@ -530,7 +730,10 @@ async function viewAccount(){
           +'<br><span class="muted">Inicial '+brl(i.start_cents)+' · atual '+brl(i.current_cents)+' · '+i.bids_count+' lance(s) · '+i.duration_days+' dia(s)'
           +' · taxa '+brl(i.listing_fee_cents)+' ('+(i.fee_status==="confirmed"?"confirmada":"aguardando confirmação")+')'
           +' · comissão '+pct(i.commission_bps)+'</span>'
-          +(i.status==="live"?countdownHtml(i.ends_at)+'<span class="muted">'+endsLabel(i.ends_at)+'</span>':'')
+          +'<br><span class="muted">'+(i.images?.length||0)+' foto(s)'+(i.video_path?' · 1 vídeo':' · sem vídeo')+'</span>'
+      +(i.images?.length?'<div class="gallery" style="margin:8px 0">'+i.images.map(pth=>'<img style="height:110px" src="'+esc(imgUrl(pth))+'" alt="">').join("")+'</div>':'')
+      +itemVideoHtml(i,"adminvideo")
+      +(i.status==="live"?countdownHtml(i.ends_at)+'<span class="muted">'+endsLabel(i.ends_at)+'</span>':'')
           +(i.status==="ended"&&i.winner_name?'<br>🏆 Vencedor: <strong>'+esc(i.winner_name)+'</strong> por '+brl(i.winning_cents)
               +' · comissão '+brl(i.commission_cents)+' · você fica com '+brl(i.seller_net_cents)
               +(i.winner_whatsapp?' · <a href="'+whatsLink(i.winner_whatsapp,"Olá! Você venceu meu leilão de "+i.title+". Vamos fechar?")+'" target="_blank" rel="noopener">Chamar no WhatsApp</a>':''):'')
@@ -568,11 +771,11 @@ async function viewAdmin(){
   $("#app").innerHTML='<div class="card" style="max-width:480px;margin:auto"><h2>Admin do dono</h2>'
     + '<div class="err" id="adErr"></div>'
     + (st.password_set
-      ? '<label>Senha do Admin</label><input id="adPass" type="password" autocomplete="current-password">'
+      ? passwordField("adPass","Senha do Admin","current-password")
         + '<p><button class="btn" style="width:100%" onclick="adminLogin()">Entrar no Admin</button></p>'
       : '<p class="muted">Primeiro acesso: crie a senha do Admin aqui mesmo no site (mínimo 8 caracteres). Nunca mande essa senha por chat.</p>'
-        + '<label>Nova senha do Admin</label><input id="adPass" type="password" autocomplete="new-password">'
-        + '<label>Repita a senha</label><input id="adPass2" type="password" autocomplete="new-password">'
+        + passwordField("adPass","Nova senha do Admin","new-password")
+        + passwordField("adPass2","Repita a senha","new-password")
         + '<p><button class="btn" style="width:100%" onclick="adminSetup()">Criar senha do Admin</button></p>')
     + '</div>';
 }
@@ -587,11 +790,43 @@ async function adminLogin(){
   try{ adminToken=await rpc("leilao_admin_login",{p_password:$("#adPass").value}); adminPanel(); }
   catch(e){ showErr("#adErr",e); }
 }
+// ---------- gráficos do Admin (CSS puro, sem biblioteca) ----------
+function barChart(series,valueKey,labelKey,alt){
+  const rows=series||[];
+  const max=Math.max(0,...rows.map(r=>Number(r[valueKey]||0)));
+  const total=rows.reduce((a,r)=>a+Number(r[valueKey]||0),0);
+  if(!rows.length) return '<p class="muted">Sem dados ainda.</p>';
+  return '<div class="chart">'
+    + rows.map(r=>{ const v=Number(r[valueKey]||0);
+        const pctH=max>0?Math.max(2,Math.round(v/max*100)):2;
+        return '<div class="barwrap"><span class="barval">'+v+'</span>'
+          + '<div class="bar'+(alt?" alt":"")+'" style="height:'+pctH+'%" title="'+esc(r[labelKey])+'"></div></div>'; }).join("")
+    + '</div><div class="barlabels">'
+    + rows.map(r=>{ const d=String(r[labelKey]||"").slice(0,10).split("-");
+        return '<span>'+(d.length===3?d[2]+"/"+d[1]:esc(r[labelKey]))+'</span>'; }).join("")
+    + '</div>'
+    + (total===0?'<p class="muted">Nenhum registro nos últimos 14 dias — gráfico zerado, sem número inventado.</p>':'');
+}
+function hBars(rows,labelKey,valueKey){
+  const list=rows||[];
+  const max=Math.max(0,...list.map(r=>Number(r[valueKey]||0)));
+  if(!list.length) return '<p class="muted">Sem dados ainda.</p>';
+  return list.map(r=>{ const v=Number(r[valueKey]||0);
+    return '<div class="hbar"><span>'+esc(r[labelKey])+'</span>'
+      + '<span class="track"><span class="fill" style="display:block;width:'+(max>0?Math.round(v/max*100):0)+'%"></span></span>'
+      + '<b>'+v+'</b></div>'; }).join("");
+}
+function filterAdminUsers(){
+  const q=($("#adminUserSearch")?.value||"").toLowerCase();
+  document.querySelectorAll("[data-usersearch]").forEach(el=>{
+    el.style.display=el.dataset.usersearch.includes(q)?"":"none"; });
+}
 async function adminPanel(){
   $("#app").innerHTML='<p class="muted">Carregando Admin...</p>';
   let d; try{ d=await rpc("leilao_admin_data",{p_token:adminToken}); }
   catch(e){ adminToken=null; return viewAdmin(); }
   const s=d.settings, t=d.totals;
+  const num=(v)=>Number(v||0);
   const checklist=[
     ["Senha do Admin criada", true],
     ["Responsável pela plataforma identificado (rodapé/Termos)", !!s.responsible_name],
@@ -599,7 +834,7 @@ async function adminPanel(){
     ["Chave Pix cadastrada (receber taxa e comissão)", !!s.owner_pix_key],
     ["Taxa de anúncio definida ("+brl(s.listing_fee_cents)+" por item)", s.listing_fee_cents>0],
     ["Comissão definida ("+pct(s.commission_bps)+" do arrematado)", s.commission_bps>0],
-    ["Primeiro item aprovado e no ar", t.items_live+t.items_ended>0]
+    ["Primeiro item aprovado e no ar", num(t.items_live)+num(t.items_ended)>0]
   ];
   const itemRow=i=>{
     let actions="";
@@ -622,6 +857,9 @@ async function adminPanel(){
       +(i.seller_whatsapp?' · <a href="'+whatsLink(i.seller_whatsapp,"Olá! Sou do Leilão de Produtos, sobre seu item "+i.title+".")+'" target="_blank" rel="noopener">WhatsApp</a>':'')
       +'<br>Inicial '+brl(i.start_cents)+' · atual '+brl(i.current_cents)+' · '+i.bids_count+' lance(s) · '+i.duration_days+' dia(s)'
       +' · taxa '+brl(i.listing_fee_cents)+' ('+i.fee_status+') · comissão '+pct(i.commission_bps)+'</span>'
+      +'<br><span class="muted">'+(i.images?.length||0)+' foto(s)'+(i.video_path?' · 1 vídeo':' · sem vídeo')+'</span>'
+      +(i.images?.length?'<div class="gallery" style="margin:8px 0">'+i.images.map(pth=>'<img style="height:110px" src="'+esc(imgUrl(pth))+'" alt="">').join("")+'</div>':'')
+      +itemVideoHtml(i,"adminvideo")
       +(i.status==="live"?countdownHtml(i.ends_at)+'<span class="muted">'+endsLabel(i.ends_at)+'</span>':'')
       +(i.winner_name?'<br>🏆 Vencedor '+esc(i.winner_name)+' por '+brl(i.winning_cents)
           +' · comissão '+brl(i.commission_cents)+' ('+i.commission_status+') · vendedor fica com '+brl(i.seller_net_cents)
@@ -629,22 +867,89 @@ async function adminPanel(){
       +(actions?'<p class="row">'+actions+'</p>':'')
       +'</div>';
   };
+  const statusRows=(d.items_by_status||[]).map(r=>({
+    label:{pending:"Aguardando aprovação",live:"Ao vivo",ended:"Encerrados",
+           rejected:"Recusados",cancelled:"Cancelados"}[r.status]||r.status,
+    total:r.total}));
+  const catRows=(d.items_by_category||[]).map(r=>({label:r.category,total:r.total}));
+  const userCard=u=>{
+    const addr=[u.street?(u.street+", "+(u.street_number||"")):"",
+      u.complement||"",u.neighborhood||"",
+      u.city?u.city+"/"+(u.uf||""):"",u.cep?"CEP "+fmtCep(u.cep):""].filter(Boolean).join(" · ");
+    const search=[u.name,u.email,u.whatsapp,u.cpf,u.city,u.uf].join(" ").toLowerCase();
+    return '<div class="usercard" data-usersearch="'+esc(search)+'"><details>'
+      + '<summary><strong>'+esc(u.name||"Sem nome")+'</strong> · '+esc(u.email)
+      + (u.profile_complete?' · ✅ cadastro completo':' · ⚠️ cadastro incompleto')
+      + '<br><span class="muted">'+num(u.items_count)+' item(ns) anunciado(s) · '
+      + num(u.bids_count)+' lance(s) dado(s) · '+num(u.won_count)+' vencido(s)</span></summary>'
+      + '<p class="muted">CPF: <strong>'+esc(fmtCpf(u.cpf))+'</strong>'
+      + '<br>WhatsApp: '+esc(u.whatsapp||"—")
+      +(u.whatsapp?' · <a href="'+whatsLink(u.whatsapp,"Olá! Sou do Leilão de Produtos.")+'" target="_blank" rel="noopener">chamar no WhatsApp</a>':'')
+      + '<br>Endereço: '+esc(addr||"não informado")
+      + '<br>Cadastrado em: '+(u.created_at?new Date(u.created_at).toLocaleString("pt-BR"):"—")
+      + '<br>Itens ao vivo: '+num(u.items_live)
+      + (u.last_bid_at?'<br>Último lance: '+new Date(u.last_bid_at).toLocaleString("pt-BR"):'')
+      + '</p></details></div>';
+  };
   $("#app").innerHTML='<div class="card"><h2>Admin do dono</h2>'
     + '<div class="err" id="adErr"></div><div class="ok" id="adOk"></div>'
     + '<div class="kpis">'
-    + '<div class="kpi">Usuários<b>'+t.users+'</b></div>'
-    + '<div class="kpi">Aguardando aprovação<b>'+t.items_pending+'</b></div>'
-    + '<div class="kpi">Ao vivo<b>'+t.items_live+'</b></div>'
-    + '<div class="kpi">Encerrados<b>'+t.items_ended+'</b></div>'
-    + '<div class="kpi">Lances<b>'+t.bids+'</b></div>'
+    + '<div class="kpi">Usuários cadastrados<b>'+num(t.users)+'</b><small>'+num(t.users_complete)+' completo(s) · '+num(t.users_incomplete)+' incompleto(s)</small></div>'
+    + '<div class="kpi">Usuários novos<b>'+num(t.users_new_7d)+'</b><small>últimos 7 dias · '+num(t.users_new_30d)+' em 30 dias</small></div>'
+    + '<div class="kpi">Total de lances<b>'+num(t.bids)+'</b><small>'+num(t.bids_today)+' hoje · '+num(t.bids_7d)+' em 7 dias · '+num(t.bids_30d)+' em 30 dias</small></div>'
+    + '<div class="kpi">Pessoas dando lance<b>'+num(t.bidders)+'</b><small>'+num(t.sellers)+' vendedor(es)</small></div>'
+    + '<div class="kpi">Itens no total<b>'+num(t.items_total)+'</b><small>'+num(t.items_pending)+' aguardando · '+num(t.items_live)+' ao vivo</small></div>'
+    + '<div class="kpi">Encerrados<b>'+num(t.items_ended)+'</b><small>'+num(t.items_ended_sold)+' arrematado(s)</small></div>'
+    + '<div class="kpi">Total arrematado<b>'+brl(t.gmv_cents)+'</b></div>'
+    + '<div class="kpi">Receita já recebida<b>'+brl(t.revenue_received_cents)+'</b><small>taxas confirmadas + comissão recebida</small></div>'
+    + '<div class="kpi">Receita a receber<b>'+brl(t.revenue_receivable_cents)+'</b><small>taxas aguardando + comissão pendente</small></div>'
+    + '</div>'
+    + '<h3>Receita detalhada</h3><div class="kpis">'
     + '<div class="kpi">Taxas confirmadas<b>'+brl(t.fees_confirmed_cents)+'</b></div>'
     + '<div class="kpi">Taxas aguardando<b>'+brl(t.fees_pending_cents)+'</b></div>'
-    + '<div class="kpi">Total arrematado<b>'+brl(t.gmv_cents)+'</b></div>'
     + '<div class="kpi">Comissão a receber<b>'+brl(t.commission_receivable_cents)+'</b></div>'
     + '<div class="kpi">Comissão recebida<b>'+brl(t.commission_received_cents)+'</b></div>'
     + '</div>'
     + '<h3>Checklist de lançamento</h3>'
     + checklist.map(c=>'<p>'+(c[1]?"✅":"⬜")+' '+esc(c[0])+'</p>').join("")
+    + '</div>'
+    + '<div class="card"><h3>📊 Lances por dia (últimos 14 dias)</h3>'
+    + barChart(d.bids_by_day,"bids","day",false)
+    + '<h3>👥 Usuários novos por dia (últimos 14 dias)</h3>'
+    + barChart(d.users_by_day,"users","day",true)
+    + '</div>'
+    + '<div class="card"><h3>Itens por status</h3>' + hBars(statusRows,"label","total")
+    + '<h3>Itens por categoria</h3>'
+    + (catRows.length?hBars(catRows,"label","total")
+        :'<p class="muted">Nenhum item anunciado ainda.</p>')
+    + ((d.items_by_category||[]).length
+        ? '<table><tr><th>Categoria</th><th>Itens</th><th>Ao vivo</th><th>Encerrados</th><th>Lances</th><th>Arrematado</th></tr>'
+          + d.items_by_category.map(c=>'<tr><td>'+esc(c.category)+'</td><td>'+num(c.total)+'</td><td>'+num(c.live)+'</td><td>'+num(c.ended)+'</td><td>'+num(c.bids)+'</td><td>'+brl(c.gmv_cents)+'</td></tr>').join("")
+          + '</table>' : '')
+    + '</div>'
+    + '<div class="card"><h3>🕐 Lances recentes</h3>'
+    + ((d.recent_bids||[]).length
+        ? '<table><tr><th>Quem</th><th>Item</th><th>Lance</th><th>Quando</th></tr>'
+          + d.recent_bids.map(b=>'<tr><td><strong>'+esc(b.bidder_name||"")+'</strong><br><span class="muted">'+esc(b.bidder_email||"")+'</span></td>'
+              + '<td><a href="#/item/'+b.item_id+'">'+esc(b.item_title)+'</a><br><span class="muted">'+(STATUS_LABEL[b.item_status]||b.item_status)+'</span></td>'
+              + '<td><strong>'+brl(b.amount_cents)+'</strong></td>'
+              + '<td>'+new Date(b.created_at).toLocaleString("pt-BR")+'</td></tr>').join("")
+          + '</table>'
+        : '<p class="muted">Nenhum lance dado ainda.</p>')
+    + '<h3>🔥 Itens mais disputados</h3>'
+    + ((d.top_items||[]).filter(i=>num(i.bids_count)>0).length
+        ? '<table><tr><th>Item</th><th>Lances</th><th>Valor atual</th><th>Situação</th><th>Vendedor</th></tr>'
+          + d.top_items.filter(i=>num(i.bids_count)>0).map(i=>'<tr><td><a href="#/item/'+i.id+'">'+esc(i.title)+'</a><br><span class="muted">'+esc(i.category||"")+'</span></td>'
+              + '<td><strong>'+num(i.bids_count)+'</strong></td><td>'+brl(i.current_cents)+'</td>'
+              + '<td>'+(STATUS_LABEL[i.status]||i.status)+'</td><td>'+esc(i.seller_name||"")+'</td></tr>').join("")
+          + '</table>'
+        : '<p class="muted">Nenhum item com lance ainda.</p>')
+    + '</div>'
+    + '<div class="card"><h3>👥 Usuários cadastrados ('+num(t.users)+')</h3>'
+    + '<p class="muted">Dados completos só aqui dentro do Admin: nome, e-mail, WhatsApp, CPF, endereço, data de cadastro, itens anunciados e lances dados. Toque no usuário para abrir.</p>'
+    + '<input id="adminUserSearch" placeholder="Buscar por nome, e-mail, telefone, CPF ou cidade..." oninput="filterAdminUsers()">'
+    + ((d.users||[]).length? d.users.map(userCard).join("")
+        : '<p class="muted">Nenhum usuário cadastrado ainda.</p>')
     + '</div>'
     + '<div class="card"><h3>Configurações da plataforma</h3>'
     + '<div class="row"><div style="flex:1"><label>Taxa de anúncio por item (R$)</label><input id="cfgFee" inputmode="decimal" value="'+(s.listing_fee_cents/100).toFixed(2).replace(".",",")+'"></div>'
@@ -656,7 +961,7 @@ async function adminPanel(){
     + '<p class="muted">Cole a chave Pix só aqui dentro do Admin, nunca no chat nem no código. Anúncios já postados mantêm os valores da época.</p>'
     + '<p><button class="btn" onclick="adminSaveSettings()">Salvar configurações</button> '
     + '<button class="btn alt" onclick="adminLogout()">Bloquear Admin</button></p>'
-    + '<h3>Trocar senha do Admin</h3><label>Nova senha</label><input id="cfgNewPass" type="password" autocomplete="new-password">'
+    + '<h3>Trocar senha do Admin</h3>' + passwordField("cfgNewPass","Nova senha","new-password")
     + '<p><button class="btn alt" onclick="adminChangePass()">Trocar senha</button></p></div>'
     + '<div class="card"><h3>Itens (fila de aprovação primeiro)</h3>'
     + ((d.items||[]).length? d.items.map(itemRow).join("") : '<p class="muted">Nenhum item anunciado ainda.</p>')
@@ -697,7 +1002,7 @@ function viewHow(){ $("#app").innerHTML=howItWorksHtml()+simulatorHtml()+faqHtml
   +'<li>Só o maior lance vence. Não há compra de lances, créditos nem menor lance.</li>'
   +'<li>Lance dado é compromisso: se vencer, você paga o valor do lance ao vendedor.</li>'
   +'<li>Vendedor não dá lance no próprio item; lance combinado para inflar preço pode cancelar o leilão e a conta.</li>'
-  +'<li>Foto e descrição têm que ser verdadeiras, com defeitos declarados.</li>'
+  +'<li>Cada item pode ter até 5 fotos e 1 vídeo (MP4, WebM ou MOV, até 50 MB). Fotos, vídeo e descrição têm que ser verdadeiros e do item anunciado, com defeitos declarados.</li>'
   +'<li>Itens proibidos: qualquer coisa ilegal, falsificada, arma ou munição, remédio controlado, documento, dado pessoal de terceiros e item que você não pode vender.</li>'
   +'<li>Pagamento e entrega são combinados entre vendedor e vencedor; confira o item e prefira local público e seguro.</li>'
   +'</ul></div>'; runSim(); }
@@ -709,12 +1014,12 @@ function viewTerms(){ $("#app").innerHTML='<div class="card"><h2>Termos de uso</
   +'<p><strong>Pagamento e entrega:</strong> são combinados diretamente entre vendedor e vencedor após o encerramento, usando os contatos liberados aos dois. A plataforma não guarda o dinheiro da venda nem garante a entrega; confira o item antes de pagar e prefira local público e seguro. A taxa e a comissão são acertadas com a plataforma pelos meios indicados no site/Admin, com confirmação manual enquanto não houver meio automático.</p>'
   +'<p><strong>Itens proibidos:</strong> itens ilegais, falsificados, armas e munições, medicamentos controlados, documentos e dados pessoais de terceiros e qualquer item que o anunciante não tenha direito de vender.</p>'
   +'<p><strong>Responsável pela plataforma:</strong> '+(settings.responsible_name?esc(settings.responsible_name):'a identificar pelo dono no Admin antes da divulgação pública.')+'</p>'
-  +'<p><strong>Conta:</strong> uma conta por e-mail e por WhatsApp, para maiores de 18 anos. Você é responsável pela sua senha e pelos lances e anúncios da sua conta.</p>'
+  +'<p><strong>Conta e cadastro completo:</strong> uma conta por e-mail, por telefone/WhatsApp e por CPF — não repetimos e-mail, telefone nem CPF, nem login nem cadastro duplicado. Para anunciar e dar lance é preciso cadastro completo (nome, CPF, WhatsApp e endereço de onde você mora), para maiores de 18 anos. CPF e endereço são pedidos para identificação e fechamento do leilão e só a administração da plataforma vê esses dados. Você é responsável pela sua senha e pelos lances e anúncios da sua conta.</p>'
   +'</div>'; }
 function viewPrivacy(){ $("#app").innerHTML='<div class="card"><h2>Privacidade</h2>'
-  +'<p>Guardamos os dados necessários para a conta funcionar: nome, e-mail, WhatsApp, anúncios, fotos e lances.</p>'
-  +'<p>Seu nome (primeiro nome) aparece nos seus anúncios e no histórico de lances. Seu WhatsApp só é mostrado para a outra parte quando um leilão seu encerra com vencedor, e para a administração da plataforma.</p>'
-  +'<p>Não vendemos seus dados. Fotos de anúncio ficam visíveis para quem visita o site; não envie documento nem foto sensível como foto de item.</p>'
+  +'<p>Guardamos os dados necessários para a conta funcionar e fechar os leilões: nome completo, CPF, e-mail, WhatsApp, endereço (CEP, rua, número, complemento, bairro, cidade e UF), anúncios, fotos, vídeos e lances. CPF e endereço são pedidos para identificação e fechamento e só a administração da plataforma vê esses dados.</p>'
+  +'<p>Seu nome (primeiro nome) aparece nos seus anúncios e no histórico de lances. Seu CPF e seu endereço nunca aparecem na vitrine pública nem para outro usuário — só você vê os seus em Minha conta e a administração da plataforma vê no Admin. Seu WhatsApp só é mostrado para a outra parte quando um leilão seu encerra com vencedor, e para a administração da plataforma.</p>'
+  +'<p>Não vendemos seus dados. Fotos e vídeo de anúncio ficam visíveis para quem visita o site; não envie documento nem imagem sensível como foto ou vídeo de item.</p>'
   +'<p>Para corrigir ou apagar seus dados, fale com a plataforma pelo canal de suporte indicado no site.</p>'
   +'</div>'; }
 
@@ -740,8 +1045,14 @@ window.addEventListener("hashchange",render);
   if(!sb) $("#setupBanner").classList.remove("hidden");
   await loadSettings();
   await refreshSession();
-  if(sb) sb.auth.onAuthStateChange(async()=>{ await refreshSession(); });
   render();
+  // chegou pelo link "Esqueci minha senha": abre a tela de nova senha
+  if(recoveryPending && user) openRecovery();
+  else if(recoveryPending){
+    openModal('<h2>Link de recuperação</h2><p class="muted">Este link de recuperação expirou ou já foi usado. Toque em Entrar, depois em Esqueci minha senha, para receber um link novo.</p>'
+      + '<p><button class="btn" style="width:100%" onclick="openAuth(\'login\')">Entrar</button></p>');
+    recoveryPending=false;
+  }
 })();
 </script>
 </body></html>
