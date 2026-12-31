@@ -779,6 +779,8 @@ async function pagarPix(itemId,tipo,btn){
   pixGerando[chave]=true;
   try{
     if(btn){btn.disabled=true;btn.textContent="Gerando Pix...";}
+    let creditosAntes=null;
+    try{ const antes=await rpc("leilao_my_data"); creditosAntes=Number(antes.listing_credits||0); }catch(e){}
     const {data:{session}}=await sb.auth.getSession();
     const r=await fetch("/api/criar-cobranca",{method:"POST",
       headers:{"Content-Type":"application/json","Authorization":"Bearer "+(session?.access_token||"")},
@@ -795,26 +797,29 @@ async function pagarPix(itemId,tipo,btn){
       +'<label>Pix copia e cola (valor já preenchido)</label><div class="row"><input id="pixCC-'+itemId+'" readonly value="'+esc(d.copia_e_cola||"")+'" style="flex:2">'
       +'<button class="btn alt" onclick="copyText(\'#pixCC-'+itemId+'\')">Copiar</button></div>'
       +'<p class="muted" id="pixWait-'+itemId+'-'+tipo+'">Depois de pagar, aguarde aqui mesmo: a confirmação aparece sozinha nesta tela.</p>';
-    vigiarPagamento(itemId,tipo);
+    vigiarPagamento(itemId,tipo,creditosAntes);
   }catch(e){ if(box)box.innerHTML='<div class="warn">'+esc(friendly(e))+'</div>';
     if(btn){btn.disabled=false;btn.textContent="Pagar no Pix (automático)";}
   }finally{ delete pixGerando[chave]; }
 }
-async function vigiarPagamento(itemId,tipo){
-  for(let k=0;k<36;k++){
+async function vigiarPagamento(itemId,tipo,creditosAntes){
+  for(let k=0;k<60;k++){
     await new Promise(r=>setTimeout(r,5000));
     if(!document.getElementById("pixBox-"+itemId+"-"+tipo)) return;
     try{
       const d=await rpc("leilao_my_data");
-      const i=(d.my_items||[]).find(x=>x.id===itemId);
-      if(!i) return;
-      const pago = tipo==="pacote" ? (d.listing_credits>0 || i.fee_status==="confirmed")
-        : i.commission_status==="received";
+      const i=itemId==="conta"?null:(d.my_items||[]).find(x=>x.id===itemId);
+      const creditos=Number(d.listing_credits||0);
+      const pago = tipo==="pacote"
+        ? ((creditosAntes===null||creditosAntes===undefined?creditos>0:creditos>creditosAntes)
+           || (i&&i.fee_status==="confirmed"))
+        : (i&&i.commission_status==="received");
       if(pago){
         const box=document.getElementById("pixBox-"+itemId+"-"+tipo);
         if(box) box.innerHTML='<div class="ok" style="display:block">✅ Pagamento confirmado!'
-          +(tipo==="pacote"?' Pacote confirmado: créditos na conta. Colocando seu item no ar...':' Comissão recebida, obrigado!')+'</div>';
-        if(tipo==="pacote" && i.status==="pending" && i.fee_status!=="confirmed"){
+          +(tipo==="pacote"?' Pacote confirmado: '+creditos+' crédito(s) na conta.'
+            +(i&&i.status==="pending"?' Colocando seu item no ar...':''):' Comissão recebida, obrigado!')+'</div>';
+        if(tipo==="pacote" && i && i.status==="pending" && i.fee_status!=="confirmed"){
           try{ await rpc("leilao_use_credit",{p_item:itemId}); }catch(e){}
         }
         setTimeout(()=>{ if(location.hash.startsWith("#/conta")||location.hash.startsWith("#/anunciar")) render(); },2500);
