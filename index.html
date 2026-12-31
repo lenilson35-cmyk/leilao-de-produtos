@@ -122,7 +122,23 @@ footer{text-align:center;color:var(--muted);padding:30px 16px}.hidden{display:no
 
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
 
-<script src="config.js"></script>
+<script>
+// Leilão de Produtos — configuração pública do site.
+// Servidor: MESMO projeto Supabase da MAGAZULI (decisão do Aires em
+// 2026-12-30, plano grátis só permite 2 projetos ativos). Todos os objetos do
+// leilão no banco têm prefixo leilao_; a chave abaixo é a publishable pública
+// do projeto, a segurança fica no RLS e nas funções leilao_* do banco.
+// NUNCA coloque aqui service_role, chave Pix, WhatsApp do dono ou senha do
+// Admin: isso o dono cadastra dentro do Admin, direto no site.
+window.LEILAO_CONFIG = {
+  SUPABASE_URL: "https://jqkffuawxwabcmxcsvyh.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_CWUXDg4SCYTxZg0LD63pnw_wYey-V8B",
+  OWNER_EMAIL: "geoalicelorrane@gmail.com",
+  SITE_URL: "https://leilao-de-produtos.vercel.app",
+  LISTING_FEE_CENTS: 300,
+  COMMISSION_BPS: 1000
+};
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 "use strict";
