@@ -145,7 +145,7 @@ const CONFIGURED = CFG.SUPABASE_URL && !CFG.SUPABASE_URL.includes("COLE_AQUI")
 const sb = (CONFIGURED && window.supabase) ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY) : null;
 let user = null, profile = null, isOwner = false, adminToken = null;
 let settings = { listing_fee_cents: CFG.LISTING_FEE_CENTS ?? 390, commission_bps: CFG.COMMISSION_BPS ?? 1000, owner_whatsapp: "", pix_configured: false, responsible_name: "" };
-let unread = 0, countdownTimer = null;
+let unread = 0, countdownTimer = null, sessionReady = false;
 // retorno do link de recuperação de senha: registrar cedo para não perder
 // o evento quando o Supabase processa o link do e-mail
 if(sb) sb.auth.onAuthStateChange(async(event)=>{
@@ -802,7 +802,9 @@ async function viewAccount(){
 // ---------- Admin escondido (só dono logado + senha própria) ----------
 async function viewAdmin(){
   if(needServer()){ $("#app").innerHTML='<div class="card empty"><h2>Site em ativação</h2></div>'; return; }
+  if(!sessionReady){ $("#app").innerHTML='<div class="card empty"><p class="muted">Abrindo Admin...</p></div>'; return; }
   if(!user){ $("#app").innerHTML='<div class="card empty"><h2>Área restrita</h2><p class="muted">Entre com a conta do dono para continuar.</p><button class="btn" onclick="openAuth(\'login\',\'#/admin\')">Entrar</button></div>'; return; }
+  $("#app").innerHTML='<div class="card empty"><p class="muted">Abrindo Admin...</p></div>';
   let st=null; try{ st=(await rpc("leilao_admin_status"))[0]; }catch(e){}
   if(!st?.is_owner){ $("#app").innerHTML='<div class="card empty"><h2>Área restrita</h2><p class="muted">Esta área é só do dono da plataforma.</p></div>'; return; }
   if(adminToken) return adminPanel();
@@ -810,23 +812,27 @@ async function viewAdmin(){
     + '<div class="err" id="adErr"></div>'
     + (st.password_set
       ? passwordField("adPass","Senha do Admin","current-password")
-        + '<p><button class="btn" style="width:100%" onclick="adminLogin()">Entrar no Admin</button></p>'
+        + '<p><button class="btn" style="width:100%" id="adLoginBtn" onclick="adminLogin()">Entrar no Admin</button></p>'
       : '<p class="muted">Primeiro acesso: crie a senha do Admin aqui mesmo no site (mínimo 8 caracteres). Nunca mande essa senha por chat.</p>'
         + passwordField("adPass","Nova senha do Admin","new-password")
         + passwordField("adPass2","Repita a senha","new-password")
-        + '<p><button class="btn" style="width:100%" onclick="adminSetup()">Criar senha do Admin</button></p>')
+        + '<p><button class="btn" style="width:100%" id="adSetupBtn" onclick="adminSetup()">Criar senha do Admin</button></p>')
     + '</div>';
 }
 async function adminSetup(){
+  const btn=$("#adSetupBtn"); if(btn&&btn.disabled) return;
+  if(btn){ btn.disabled=true; btn.textContent="Criando..."; }
   try{ if($("#adPass").value!==$("#adPass2").value) throw new Error("As senhas não conferem.");
     await rpc("leilao_admin_setup_password",{p_password:$("#adPass").value});
     adminToken=await rpc("leilao_admin_login",{p_password:$("#adPass").value});
-    adminPanel();
-  }catch(e){ showErr("#adErr",e); }
+    await adminPanel();
+  }catch(e){ if(btn){ btn.disabled=false; btn.textContent="Criar senha do Admin"; } showErr("#adErr",e); }
 }
 async function adminLogin(){
-  try{ adminToken=await rpc("leilao_admin_login",{p_password:$("#adPass").value}); adminPanel(); }
-  catch(e){ showErr("#adErr",e); }
+  const btn=$("#adLoginBtn"); if(btn&&btn.disabled) return;
+  if(btn){ btn.disabled=true; btn.textContent="Entrando..."; }
+  try{ adminToken=await rpc("leilao_admin_login",{p_password:$("#adPass").value}); await adminPanel(); }
+  catch(e){ if(btn){ btn.disabled=false; btn.textContent="Entrar no Admin"; } showErr("#adErr",e); }
 }
 // ---------- gráficos do Admin (CSS puro, sem biblioteca) ----------
 function barChart(series,valueKey,labelKey,alt){
@@ -1116,9 +1122,10 @@ window.addEventListener("hashchange",render);
 (async function init(){
   trackVisit();
   if(!sb) $("#setupBanner").classList.remove("hidden");
-  await loadSettings();
-  await refreshSession();
   render();
+  await Promise.all([loadSettings(),refreshSession()]); sessionReady=true;
+  renderNav();
+  if((location.hash||"#/")==="#/admin"||(location.hash||"").startsWith("#/conta")) render();
   // chegou pelo link "Esqueci minha senha": abre a tela de nova senha
   if(recoveryPending && user) openRecovery();
   else if(recoveryPending){
