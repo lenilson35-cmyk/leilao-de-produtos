@@ -27,7 +27,10 @@ nav a{color:#dbe9fb;text-decoration:none;font-size:15px;padding:6px 4px}
 .hero .row{justify-content:center;margin-top:18px}
 main{max-width:1060px;margin:auto;padding:20px 14px 60px}
 .card{background:var(--card);border-radius:18px;padding:20px;margin:16px 0;box-shadow:0 4px 20px #0b234014}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:16px}
+.card,.item h3,.muted,p,td{overflow-wrap:anywhere}
+.desc{white-space:pre-line}
+@media(max-width:560px){.row>.row,.sheet .row,#sellForm .row{flex-direction:column;align-items:stretch}.barlabels span:nth-child(even){display:none}header.top{padding:8px 10px}.logo{font-size:19px}nav a{font-size:14px}}
 .item{overflow:hidden;padding:0}.item img.cover{width:100%;height:180px;object-fit:cover;display:block;background:#dbe6f2}
 .noimg{height:180px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#dbe6f2,#eef4fb);font-size:52px}
 .item .body{padding:16px}.item h3{margin:4px 0}
@@ -134,7 +137,6 @@ window.LEILAO_CONFIG = {
   LISTING_FEE_CENTS: 390,
   COMMISSION_BPS: 1000
 };
-
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -159,11 +161,11 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const brl = cents => (Number(cents||0)/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const pct = bps => (Number(bps||0)/100).toLocaleString("pt-BR",{maximumFractionDigits:2}) + "%";
-function parseBRL(v){ v=String(v||"").replace(/[^\d.,]/g,""); if(!v) return 0;
+function parseBRL(v){ if(String(v||"").trim().startsWith("-")) return 0; v=String(v||"").replace(/[^\d.,]/g,""); if(!v) return 0;
   if(v.includes(",")) v=v.replace(/\./g,"").replace(",",".");
   else if(/^\d{1,3}(\.\d{3})+$/.test(v)) v=v.replace(/\./g,"");
   return Math.round(parseFloat(v)*100)||0; }
-function go(hash){ if(location.hash===hash) render(); else location.hash=hash; }
+function go(hash){ if(location.hash!==hash) location.hash=hash; }
 function imgUrl(path){ if(!path) return ""; if(/^https?:\/\//.test(path)) return path;
   return CFG.SUPABASE_URL.replace(/\/$/,"") + "/storage/v1/object/public/leilao-item-photos/" + path; }
 function videoUrl(path){ if(!path) return ""; if(/^https?:\/\//.test(path)) return path;
@@ -196,6 +198,12 @@ function friendly(e){ const m=String(e?.message||e||"");
   if(m.includes("DESCRICAO_INVALIDA")) return "Descreva o item com pelo menos 10 letras.";
   if(m.includes("VIDEO_INVALIDO")) return "Vídeo inválido: envie 1 vídeo MP4, WebM ou MOV de até 50 MB.";
   if(m.includes("ACESSO_NAO_AUTORIZADO")) return "Acesso não autorizado.";
+  if(m.includes("JA_ESTA_NA_FRENTE")) return "Você já tem o maior lance neste item. Só dê outro lance se cobrirem o seu.";
+  if(m.includes("LANCE_ALTO_DEMAIS")) return "Lance alto demais: o máximo é R$ 10.000.000,00.";
+  if(m.includes("ITEM_INDISPONIVEL")||m.includes("LEILAO_ENCERRADO_OU_INDISPONIVEL")) return "Este item não está disponível.";
+  if(m.includes("SENHA_NAO_CRIADA")) return "A senha do Admin ainda não foi criada.";
+  if(/violates|constraint|duplicate key|invalid input|permission denied|JWT|Failed to fetch|NetworkError|TypeError|Cannot read|undefined|null value|syntax|already exists|rate limit/i.test(m))
+    { console.error(e); return "Algo deu errado. Tente de novo em instantes."; }
   return m || "Algo deu errado. Tente de novo."; }
 function needServer(){ if(sb) return false;
   alert("Site em ativação: o servidor ainda não foi ligado, então cadastro, anúncios e lances não estão abertos."); return true; }
@@ -318,20 +326,23 @@ function openAuth(mode,next){
     + (signup ? '<h3>Onde você mora</h3>' + addressFieldsHtml("au")
               + '<p class="muted">CPF e endereço são pedidos para identificação e fechamento do leilão. Só a administração da plataforma vê esses dados — nunca aparecem na vitrine nem para outro usuário.</p>'
               + '<label class="check"><input type="checkbox" id="auTerms"> Li e aceito os <a href="#/termos" onclick="closeModal()">Termos de uso</a> e a <a href="#/privacidade" onclick="closeModal()">Privacidade</a>. Tenho 18 anos ou mais.</label>' : '')
-    + '<p><button class="btn" style="width:100%" onclick="doAuth(\''+mode+'\',\''+esc(next||"")+'\')">'+(signup?"Criar conta":"Entrar")+'</button></p>'
+    + '<p><button class="btn" style="width:100%" id="authBtn" onclick="doAuth(\''+mode+'\',\''+esc(next||"")+'\')">'+(signup?"Criar conta":"Entrar")+'</button></p>'
     + (signup
       ? '<p class="muted">Já tem conta? <a href="#" onclick="openAuth(\'login\',\''+esc(next||"")+'\');return false">Entrar</a>. Um e-mail, um telefone/WhatsApp e um CPF = uma conta só, sem repetir nem duplicar. Quem já tem conta entra com o mesmo e-mail e senha, sem cadastrar de novo.</p>'
       : '<p class="muted">Ainda não tem conta? <a href="#" onclick="openAuth(\'signup\',\''+esc(next||"")+'\');return false">Criar conta grátis</a> · <a href="#" onclick="forgotPass();return false">Esqueci minha senha</a></p>'));
 }
 async function doAuth(mode,next){
+  const btn=$("#authBtn"); if(btn&&btn.disabled) return;
+  if(btn) btn.disabled=true;
   try{
     const email = $("#auEmail").value.trim(), pass = $("#auPass").value;
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error("Informe um e-mail válido.");
     if(mode==="signup"){
       const name=$("#auName").value.trim(), whats=$("#auWhats").value.trim();
       const cpf=onlyDigits($("#auCpf").value);
       if(name.length<3) throw new Error("Informe seu nome completo.");
       if(!validCpf(cpf)) throw new Error("CPF inválido. Confira os números e tente de novo.");
-      if(whats.replace(/\D/g,"").length<10) throw new Error("Informe um WhatsApp válido com DDD.");
+      if(!validWhats(whats)) throw new Error("Informe um WhatsApp válido com DDD (10 ou 11 números).");
       if(pass.length<8) throw new Error("A senha precisa de pelo menos 8 caracteres.");
       const addr=readAddress("au");
       if(!$("#auTerms").checked) throw new Error("Aceite os Termos de uso para criar a conta.");
@@ -357,8 +368,9 @@ async function doAuth(mode,next){
     closeModal(); await refreshSession();
     if(!profileComplete(profile)){ openCompleteProfile(next); return; }
     if(next) go(next); else render();
-  }catch(e){ showErr("#authErr",e); }
+  }catch(e){ showErr("#authErr",e); }finally{ const b=$("#authBtn"); if(b) b.disabled=false; }
 }
+function validWhats(v){ const d=onlyDigits(v); return d.length===10||d.length===11||((d.length===12||d.length===13)&&d.startsWith("55")); }
 async function forgotPass(){
   try{ const email=$("#auEmail").value.trim();
     if(!email) throw new Error("Digite seu e-mail primeiro, depois toque em Esqueci minha senha.");
@@ -412,7 +424,7 @@ async function doCompleteProfile(next){
     if($("#cpName").value.trim().length<3) throw new Error("Informe seu nome completo.");
     const cpf=onlyDigits($("#cpCpf").value);
     if(!validCpf(cpf)) throw new Error("CPF inválido. Confira os números e tente de novo.");
-    if($("#cpWhats").value.replace(/\D/g,"").length<10) throw new Error("Informe um WhatsApp válido com DDD.");
+    if(!validWhats($("#cpWhats").value)) throw new Error("Informe um WhatsApp válido com DDD (10 ou 11 números).");
     const addr=readAddress("cp");
     if(!$("#cpTerms").checked) throw new Error("Aceite os Termos de uso para continuar.");
     await rpc("leilao_complete_profile_v2",Object.assign({
@@ -432,24 +444,27 @@ function countdownHtml(endsAt,big){
     + '</div>';
 }
 function tickCountdowns(){
-  let anyLive=false;
+  let anyLive=false, expiredNow=false;
   document.querySelectorAll("[data-ends]").forEach(el=>{
     let ms = new Date(el.dataset.ends).getTime() - Date.now();
     const set=(u,v)=>{ const n=el.querySelector('[data-u="'+u+'"]'); if(n) n.textContent=String(v).padStart(2,"0"); };
-    if(ms<=0){ set("dias",0);set("horas",0);set("min",0);set("seg",0); el.classList.add("urgent"); return; }
-    anyLive=true;
+    if(ms<=0){ set("dias",0);set("horas",0);set("min",0);set("seg",0); el.classList.add("urgent");
+      if(el.dataset.live==="1"){ el.dataset.live="0"; expiredNow=true; } return; }
+    anyLive=true; el.dataset.live="1";
     const s=Math.floor(ms/1000);
     set("dias",Math.floor(s/86400)); set("horas",Math.floor(s%86400/3600));
     set("min",Math.floor(s%3600/60)); set("seg",s%60);
     el.classList.toggle("urgent", ms < 3600*1000);
   });
-  return anyLive;
+  return {anyLive,expiredNow};
 }
 function startCountdowns(){
   clearInterval(countdownTimer);
+  if(!document.querySelector("[data-ends]")) return;
   tickCountdowns();
-  countdownTimer=setInterval(()=>{ if(!tickCountdowns()){ clearInterval(countdownTimer);
-    if(/^#\/(leiloes|item\/)?$/.test(location.hash)||location.hash.startsWith("#/item/")) render(); } },1000);
+  countdownTimer=setInterval(()=>{ const t=tickCountdowns();
+    if(t.expiredNow && !location.hash.startsWith("#/admin")){ clearInterval(countdownTimer); render(); return; }
+    if(!t.anyLive) clearInterval(countdownTimer); },1000);
 }
 function endsLabel(endsAt){
   if(!endsAt) return "";
@@ -465,15 +480,15 @@ function endsLabel(endsAt){
 function itemCard(i){
   const live=i.status==="live";
   return '<div class="card item">'
-    + (i.images?.[0] ? '<img class="cover" src="'+esc(imgUrl(i.images[0]))+'" alt="'+esc(i.title)+'">' : '<div class="noimg">🔨</div>')
-    + '<div class="body"><span class="tag">'+esc(i.category)+'</span> <span class="tag">'+esc(i.condition)+'</span>'
+    + (i.images?.[0] ? '<img class="cover" loading="lazy" src="'+esc(imgUrl(i.images[0]))+'" alt="'+esc(i.title)+'">' : '<div class="noimg">🔨</div>')
+    + '<div class="body"><span class="tag">'+esc(i.category)+'</span> <span class="tag" style="text-transform:capitalize">'+esc(i.condition)+'</span>'
     + (i.has_video||i.video_path ? ' <span class="tag">▶ tem vídeo</span>' : '')
     + (live && new Date(i.ends_at)-Date.now()<24*3600*1000 ? ' <span class="tag hot">acabando</span>' : '')
     + (!live ? ' <span class="tag ended">encerrado</span>' : '')
     + '<h3>'+esc(i.title)+'</h3>'
-    + '<div class="muted">'+(live?(i.bids_count>0?"Lance atual":"Preço inicial"):"Arrematado por")+'</div>'
+    + '<div class="muted">'+(live?(i.bids_count>0?"Lance atual":"Preço inicial"):(i.bids_count>0?"Arrematado por":"Encerrado sem lance"))+'</div>'
     + '<div class="price">'+brl(live?i.current_cents:(i.winning_cents??i.current_cents))+'</div>'
-    + '<div class="muted">'+i.bids_count+' lance(s) · vendedor '+esc(i.seller_name)+(i.city?' · '+esc(i.city):'')+'</div>'
+    + '<div class="muted">'+i.bids_count+' lance(s) · vendedor '+esc(i.seller_name||"vendedor")+(i.city?' · '+esc(i.city):'')+'</div>'
     + (live ? countdownHtml(i.ends_at)+'<div class="muted">'+endsLabel(i.ends_at)+' · duração de '+i.duration_days+' dia(s)</div>' : '')
     + '<p><button class="btn '+(live?"":"alt")+'" style="width:100%" onclick="go(\'#/item/'+i.id+'\')">'+(live?"Ver e dar lance":"Ver resultado")+'</button></p>'
     + '</div></div>';
@@ -514,8 +529,9 @@ function supportHtml(){
     + '<p class="muted">Dúvida sobre anúncio, lance ou pagamento da taxa? Chama lá que a gente resolve.</p></div>';
 }
 async function viewHome(){
-  let live=[];
+  const h0=location.hash; let live=[];
   if(sb){ try{ live=await rpc("leilao_list_items",{p_search:"",p_category:"",p_status:"live"}); }catch(e){} }
+  if(location.hash!==h0) return;
   $("#app").innerHTML =
     (live.length
       ? '<h2>🔥 Leilões ao vivo</h2><div class="grid">'+live.slice(0,6).map(itemCard).join("")+'</div>'
@@ -540,20 +556,25 @@ function faqHtml(){
 }
 async function viewList(){
   $("#app").innerHTML='<h2>Leilões</h2>'
-    +'<div class="row"><input id="q" placeholder="Buscar item..." style="flex:2" oninput="loadList()">'
+    +'<div class="row"><input id="q" placeholder="Buscar item..." style="flex:2" oninput="loadListDebounced()">'
     +'<select id="cat" style="flex:1" onchange="loadList()"><option value="">Todas as categorias</option>'
     +CATEGORIES.map(c=>'<option>'+esc(c)+'</option>').join("")+'</select>'
     +'<select id="st" style="flex:1" onchange="loadList()"><option value="live">Ao vivo</option><option value="ended">Encerrados</option></select></div>'
     +'<div id="list"><p class="muted">Carregando...</p></div>';
   loadList();
 }
+let listSeq=0, listTimer=null;
+function loadListDebounced(){ clearTimeout(listTimer); listTimer=setTimeout(loadList,300); }
 async function loadList(){
   const box=$("#list"); if(!box) return;
+  const seq=++listSeq, h0=location.hash;
   if(!sb){ box.innerHTML='<div class="card empty"><div class="big">🔨</div><h3>Site em ativação</h3><p class="muted">Os leilões abrem assim que o servidor for ligado.</p></div>'; return; }
   try{
-    const items=await rpc("leilao_list_items",{p_search:$("#q")?.value||"",p_category:$("#cat")?.value||"",p_status:$("#st")?.value||"live"});
+    const st=$("#st")?.value||"live", q=$("#q")?.value||"";
+    const items=await rpc("leilao_list_items",{p_search:q,p_category:$("#cat")?.value||"",p_status:st});
+    if(seq!==listSeq||location.hash!==h0||!$("#list")) return;
     box.innerHTML=items.length?'<div class="grid">'+items.map(itemCard).join("")+'</div>'
-      :'<div class="card empty"><div class="big">🔨</div><h3>Nenhum leilão aqui ainda</h3><p class="muted">Seja o primeiro a anunciar.</p><button class="btn" onclick="go(\'#/anunciar\')">Anunciar meu item</button></div>';
+      :'<div class="card empty"><div class="big">🔨</div><h3>'+(q?"Nada encontrado para essa busca":st==="ended"?"Nenhum leilão encerrado ainda":"Nenhum leilão ao vivo aqui ainda")+'</h3><p class="muted">'+(q?"Tente outra palavra ou limpe a busca.":"Seja o primeiro a anunciar.")+'</p><button class="btn" onclick="go(\'#/anunciar\')">Anunciar meu item</button></div>';
     startCountdowns();
   }catch(e){ box.innerHTML='<div class="card"><p>'+esc(friendly(e))+'</p></div>'; }
 }
@@ -561,32 +582,42 @@ async function loadList(){
 // ---------- página do item / lance ----------
 let currentItem=null;
 async function viewItem(id){
+  const h0=location.hash;
   $("#app").innerHTML='<p class="muted">Carregando item...</p>';
   if(!sb){ $("#app").innerHTML='<div class="card empty"><h3>Site em ativação</h3><p class="muted">Os leilões abrem assim que o servidor for ligado.</p></div>'; return; }
   try{
-    const data=await rpc("leilao_get_item",{p_id:id}); const i=data.item; currentItem=i;
+    const data=await rpc("leilao_get_item",{p_id:id});
+    if(location.hash!==h0) return;
+    const i=data?.item; if(!i) throw new Error("ITEM_INDISPONIVEL");
+    currentItem=i;
+    const estouNaFrente = !!(data.bids?.length && data.bids[0].is_mine);
     const live=i.status==="live";
     const commission=Math.round(i.current_cents*settings.commission_bps/10000);
     $("#app").innerHTML='<p><a href="#/leiloes">← Voltar aos leilões</a></p><div class="card">'
       + itemVideoHtml(i)
-      + (i.images?.length?'<div class="gallery">'+i.images.map(p=>'<img src="'+esc(imgUrl(p))+'" alt="'+esc(i.title)+'">').join("")+'</div>':'<div class="noimg" style="border-radius:14px">🔨</div>')
+      + (i.images?.length?'<div class="gallery">'+i.images.map(p=>'<img loading="lazy" src="'+esc(imgUrl(p))+'" alt="'+esc(i.title)+'">').join("")+'</div>':'<div class="noimg" style="border-radius:14px">🔨</div>')
       + '<p><span class="tag">'+esc(i.category)+'</span> <span class="tag">'+esc(i.condition)+'</span>'
       + (live?' <span class="tag">ao vivo · '+i.duration_days+' dia(s) de leilão</span>':' <span class="tag ended">encerrado</span>')+'</p>'
-      + '<h2>'+esc(i.title)+'</h2><p>'+esc(i.description)+'</p>'
-      + '<p class="muted">Vendedor: '+esc(i.seller_name)+(i.city?' · '+esc(i.city):'')+' · '+i.bids_count+' lance(s)</p>'
+      + '<h2>'+esc(i.title)+'</h2><p class="desc">'+esc(i.description)+'</p>'
+      + '<p class="muted">Vendedor: '+esc(i.seller_name||"vendedor")+(i.city?' · '+esc(i.city):'')+' · '+i.bids_count+' lance(s)</p>'
       + (live
         ? '<div class="muted">'+(i.bids_count>0?"Lance atual":"Preço inicial")+'</div><div class="price">'+brl(i.current_cents)+'</div>'
           + countdownHtml(i.ends_at,true)
           + '<p class="muted">'+endsLabel(i.ends_at)+'. Lance no fim prorroga 2 minutos.</p>'
           + (i.is_mine
             ? '<div class="warn" style="margin:10px 0">Este item é seu. Você não pode dar lance nele.</div>'
+            : estouNaFrente
+            ? '<div class="ok" style="display:block;margin:10px 0">✅ Você está na frente com o maior lance. Se cobrirem seu lance, a gente te avisa em Minha conta.</div>'
             : '<div class="err" id="bidErr"></div><div class="ok" id="bidOk"></div>'
               + '<label>Seu lance (mínimo '+brl(i.min_bid_cents)+')</label>'
-              + '<input id="bidValue" inputmode="decimal" value="'+(i.min_bid_cents/100).toFixed(2).replace(".",",")+'">'
+              + '<input id="bidValue" inputmode="decimal" onkeydown="if(event.key===\'Enter\')placeBid()" value="'+(i.min_bid_cents/100).toFixed(2).replace(".",",")+'">'
               + '<label class="check"><input type="checkbox" id="bidRules"> Entendi: se eu vencer, pago o valor do meu lance ao vendedor e fecho pagamento e entrega com ele. A comissão de '+pct(settings.commission_bps)+' da plataforma sai da venda do vendedor.</label>'
-              + '<p><button class="btn" style="width:100%" onclick="placeBid()">Dar lance</button></p>')
-        : '<div class="muted">Arrematado por</div><div class="price">'+brl(i.winning_cents??i.current_cents)+'</div>'
-          + '<p class="muted">Leilão encerrado. O maior lance venceu.</p>')
+              + '<p><button class="btn" id="bidBtn" style="width:100%" onclick="placeBid()">Dar lance</button></p>')
+        : (i.bids_count>0
+            ? '<div class="muted">Arrematado por</div><div class="price">'+brl(i.winning_cents??i.current_cents)+'</div>'
+              + '<p class="muted">Leilão encerrado. O maior lance venceu.</p>'
+            : '<div class="muted">Encerrado sem lance</div><div class="price">'+brl(i.start_cents)+'</div>'
+              + '<p class="muted">Leilão encerrado sem nenhum lance. O preço inicial era esse.</p>'))
       + '<h3>Histórico de lances</h3>'
       + (data.bids?.length
         ? '<table><tr><th>Quem</th><th>Lance</th><th>Quando</th></tr>'
@@ -601,21 +632,32 @@ async function placeBid(){
   if(needServer()) return;
   if(needLogin("#/item/"+currentItem.id)) return;
   if(!profileComplete(profile)){ openCompleteProfile("#/item/"+currentItem.id); return; }
+  const btn=$("#bidBtn"); if(btn&&btn.disabled) return;
   try{
     if(!$("#bidRules").checked) throw new Error("Confirme que entendeu as regras do lance.");
     const cents=parseBRL($("#bidValue").value);
+    if(cents>1000000000) throw new Error("Lance alto demais: o máximo é R$ 10.000.000,00.");
     if(cents<currentItem.min_bid_cents) throw new Error("O lance mínimo agora é "+brl(currentItem.min_bid_cents)+".");
     if(!confirm("Confirmar lance de "+brl(cents)+" em \""+currentItem.title+"\"?")) return;
+    if(btn){ btn.disabled=true; btn.textContent="Registrando lance..."; }
     const r=(await rpc("leilao_place_bid",{p_item:currentItem.id,p_amount_cents:cents}))[0];
     await viewItem(currentItem.id);
-    showOk("#bidOk","Lance de "+brl(r.amount_cents)+" registrado! Você está na frente."
+    alert("Lance de "+brl(r.amount_cents)+" registrado! Você está na frente."
       +(r.extended?" O leilão prorrogou 2 minutos por causa do lance no fim.":""));
-  }catch(e){ showErr("#bidErr",e); }
+  }catch(e){
+    // valor velho na tela (cobriram, prorrogou, encerrou): recarrega o item
+    if(/LANCE_MINIMO|JA_ESTA_NA_FRENTE|LEILAO_ENCERRADO/.test(String(e?.message||e))){
+      const msg=friendly(e); await viewItem(currentItem.id); alert(msg); return;
+    }
+    showErr("#bidErr",e);
+    const b=$("#bidBtn"); if(b){ b.disabled=false; b.textContent="Dar lance"; }
+  }
 }
 
 // ---------- anunciar item ----------
 let listingPhotos=[], listingVideo=null, listingDuration=10;
 function viewSell(){
+  if(!sessionReady){ $("#app").innerHTML='<div class="card empty"><p class="muted">Carregando...</p></div>'; return; }
   if(needServer()){ $("#app").innerHTML='<div class="card empty"><div class="big">🔨</div><h2>Site em ativação</h2><p class="muted">Os anúncios abrem assim que o servidor for ligado.</p></div>'; return; }
   if(needLogin("#/anunciar")){ $("#app").innerHTML='<div class="card empty"><h2>Entre para anunciar</h2><p class="muted">Cadastro grátis, um e-mail e um WhatsApp por conta.</p></div>'; return; }
   if(!profileComplete(profile)){
@@ -632,7 +674,7 @@ function viewSell(){
     + CATEGORIES.map(c=>'<option>'+esc(c)+'</option>').join("")+'</select></div>'
     + '<div style="flex:1"><label>Estado</label><select id="sCond"><option value="usado">Usado</option><option value="seminovo">Seminovo</option><option value="novo">Novo</option></select></div>'
     + '<div style="flex:1"><label>Cidade/UF</label><input id="sCity" placeholder="Ex.: Natal/RN"></div></div>'
-    + '<label>Fotos (até 5, foto real do item)</label><input id="sPhotos" type="file" accept="image/*" multiple onchange="pickPhotos(this)">'
+    + '<label>Fotos (até 5, foto real do item — JPG, PNG ou WebP)</label><input id="sPhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple onchange="pickPhotos(this)">'
     + '<div class="thumbs" id="sThumbs"></div>'
     + '<label>Vídeo do item (opcional, 1 vídeo MP4, WebM ou MOV, até 50 MB — MP4 toca em mais aparelhos)</label>'
     + '<input id="sVideo" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" onchange="pickVideo(this)">'
@@ -650,15 +692,20 @@ function pickDuration(d){ listingDuration=d;
   document.querySelectorAll("#sDurs button").forEach(b=>b.classList.toggle("on",Number(b.dataset.d)===d)); }
 const MAX_PHOTOS=5, MAX_VIDEO_BYTES=50*1024*1024;
 const VIDEO_TYPES={"video/mp4":"mp4","video/webm":"webm","video/quicktime":"mov"};
+let photoUrls=[];
 function renderPhotoThumbs(){
-  $("#sThumbs").innerHTML=listingPhotos.map((f,idx)=>'<figure><img src="'+URL.createObjectURL(f)+'">'
-    +'<button type="button" title="Remover foto" onclick="removePhoto('+idx+')">×</button></figure>').join("");
+  photoUrls.forEach(u=>URL.revokeObjectURL(u)); photoUrls=[];
+  $("#sThumbs").innerHTML=listingPhotos.map((f,idx)=>{ const u=URL.createObjectURL(f); photoUrls.push(u);
+    return '<figure><img src="'+u+'">'
+    +'<button type="button" title="Remover foto" onclick="removePhoto('+idx+')">×</button></figure>'; }).join("");
 }
 function pickPhotos(input){
-  const files=[...input.files].filter(f=>f.type.startsWith("image/"));
-  if(files.length!==input.files.length) alert("Só fotos entram aqui. Arquivo que não é foto foi ignorado.");
+  const ok=["image/jpeg","image/png","image/webp"];
+  const files=[...input.files].filter(f=>ok.includes(f.type));
+  if(files.length!==input.files.length) alert("Só foto JPG, PNG ou WebP entra aqui. Outro formato foi ignorado.");
+  const antes=listingPhotos.length;
   listingPhotos=[...listingPhotos,...files].slice(0,MAX_PHOTOS);
-  if(listingPhotos.length>=MAX_PHOTOS && files.length) alert("Máximo de 5 fotos por item.");
+  if(antes+files.length>MAX_PHOTOS) alert("Máximo de 5 fotos por item. As fotos a mais foram ignoradas.");
   input.value=""; renderPhotoThumbs();
 }
 function removePhoto(idx){ listingPhotos.splice(idx,1); renderPhotoThumbs(); }
@@ -682,25 +729,28 @@ async function submitListing(){
     if(!$("#sRules").checked) throw new Error("Confirme que o item é seu e não é proibido.");
     const start=parseBRL($("#sStart").value), inc=parseBRL($("#sInc").value);
     if(start<100) throw new Error("Preço inicial mínimo de R$ 1,00.");
-    if(inc<1) throw new Error("Informe o incremento mínimo.");
+    if(start>1000000000) throw new Error("Preço inicial alto demais: o máximo é R$ 10.000.000,00.");
+    if(inc<100) throw new Error("Incremento mínimo de pelo menos R$ 1,00.");
     $("#sBtn").disabled=true; $("#sBtn").textContent="Enviando...";
     const paths=[];
     for(const f of listingPhotos){
+      if(f._path){ paths.push(f._path); continue; } // retry reaproveita o que já subiu
       const ext=(f.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
       const path=user.id+"/"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext;
       const {error}=await sb.storage.from("leilao-item-photos").upload(path,f,{contentType:f.type});
-      if(error) throw error; paths.push(path);
+      if(error) throw error; f._path=path; paths.push(path);
     }
-    let videoPath=null;
-    if(listingVideo){
+    let videoPath=listingVideo?._path||null;
+    if(listingVideo && !videoPath){
       videoPath=user.id+"/"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+videoExt(listingVideo);
       const {error}=await sb.storage.from("leilao-item-videos").upload(videoPath,listingVideo,{contentType:listingVideo.type||"video/mp4"});
-      if(error) throw error;
+      if(error) throw error; listingVideo._path=videoPath;
     }
     const r=(await rpc("leilao_create_listing",{
       p_title:$("#sTitle").value,p_description:$("#sDesc").value,p_category:$("#sCat").value,
       p_condition:$("#sCond").value,p_city:$("#sCity").value,p_images:paths,p_video_path:videoPath,
       p_start_cents:start,p_increment_cents:inc,p_duration_days:listingDuration}))[0];
+    if(!$("#sellForm")){ go("#/conta"); return; } // navegou no meio: o anúncio existe, o Pix fica em Minha conta
     $("#sellForm").innerHTML='<h3>✅ Anúncio enviado!</h3>'
       + '<p>Agora pague a taxa de anúncio de <strong>'+brl(r.listing_fee_cents)+'</strong> para o item entrar no ar. '
       + 'A contagem de '+listingDuration+' dia(s) só começa quando o pagamento da taxa é confirmado.</p>'
@@ -711,8 +761,12 @@ async function submitListing(){
     pagarPix(r.item_id,'taxa',null);
   }catch(e){ showErr("#sellErr",e); const b=$("#sBtn"); if(b){b.disabled=false;b.textContent="Enviar anúncio";} }
 }
+const pixGerando={};
 async function pagarPix(itemId,tipo,btn){
   const box=document.getElementById("pixBox-"+itemId+"-"+tipo);
+  const chave=itemId+"-"+tipo;
+  if(pixGerando[chave]) return;
+  pixGerando[chave]=true;
   try{
     if(btn){btn.disabled=true;btn.textContent="Gerando Pix...";}
     const {data:{session}}=await sb.auth.getSession();
@@ -721,21 +775,53 @@ async function pagarPix(itemId,tipo,btn){
       body:JSON.stringify({item_id:itemId,tipo})});
     const d=await r.json().catch(()=>({}));
     if(!r.ok) throw new Error(d.error||"Não consegui gerar o Pix agora.");
-    if(d.ja_pago){ if(box)box.innerHTML='<p>✅ '+esc(d.mensagem||"Já pago.")+'</p>'; return; }
+    if(d.ja_pago){ if(box)box.innerHTML='<p>✅ '+esc(d.mensagem||"Já pago.")+'</p>';
+      if(btn){btn.disabled=false;btn.textContent="Pagar no Pix (automático)";} return; }
+    if(btn){btn.disabled=false;btn.textContent="Gerar Pix de novo";}
     if(box) box.innerHTML='<div style="text-align:center;margin:10px 0">'
-      +(d.qr_imagem?'<img src="'+d.qr_imagem+'" alt="QR Code Pix" style="width:220px;max-width:80%">':'')
+      +(d.qr_imagem?'<img src="'+esc(d.qr_imagem)+'" alt="QR Code Pix" style="width:220px;max-width:80%">':'')
       +'<p><strong>'+brl(d.valor_cents)+'</strong> — pague no Pix que a confirmação é automática, sem enviar comprovante.</p></div>'
       +'<label>Pix copia e cola (valor já preenchido)</label><div class="row"><input id="pixCC-'+itemId+'" readonly value="'+esc(d.copia_e_cola||"")+'" style="flex:2">'
       +'<button class="btn alt" onclick="copyText(\'#pixCC-'+itemId+'\')">Copiar</button></div>'
-      +'<p class="muted">Depois de pagar, aguarde alguns segundos e atualize a página: o status muda sozinho.</p>';
-  }catch(e){ if(box)box.innerHTML='<div class="warn">'+esc(e.message||e)+'</div>';
-    if(btn){btn.disabled=false;btn.textContent="Pagar no Pix (automático)";} }
+      +'<p class="muted" id="pixWait-'+itemId+'-'+tipo+'">Depois de pagar, aguarde aqui mesmo: a confirmação aparece sozinha nesta tela.</p>';
+    vigiarPagamento(itemId,tipo);
+  }catch(e){ if(box)box.innerHTML='<div class="warn">'+esc(friendly(e))+'</div>';
+    if(btn){btn.disabled=false;btn.textContent="Pagar no Pix (automático)";}
+  }finally{ delete pixGerando[chave]; }
 }
-function copyText(sel){ const el=$(sel); el.select(); navigator.clipboard?.writeText(el.value); alert("Copiado!"); }
+async function vigiarPagamento(itemId,tipo){
+  for(let k=0;k<36;k++){
+    await new Promise(r=>setTimeout(r,5000));
+    if(!document.getElementById("pixBox-"+itemId+"-"+tipo)) return;
+    try{
+      const d=await rpc("leilao_my_data");
+      const i=(d.my_items||[]).find(x=>x.id===itemId);
+      if(!i) return;
+      const pago = tipo==="taxa" ? i.fee_status==="confirmed" : i.commission_status==="received";
+      if(pago){
+        const box=document.getElementById("pixBox-"+itemId+"-"+tipo);
+        if(box) box.innerHTML='<div class="ok" style="display:block">✅ Pagamento confirmado!'
+          +(tipo==="taxa"?' Seu item entrou no ar e a contagem começou.':' Comissão recebida, obrigado!')+'</div>';
+        setTimeout(()=>{ if(location.hash.startsWith("#/conta")||location.hash.startsWith("#/anunciar")) render(); },2500);
+        return;
+      }
+    }catch(e){}
+  }
+  const w=document.getElementById("pixWait-"+itemId+"-"+tipo);
+  if(w) w.textContent="Se você já pagou e não confirmou aqui, atualize a página ou fale com o suporte no WhatsApp.";
+}
+async function copyText(sel){
+  const el=$(sel); if(!el) return;
+  el.select(); el.setSelectionRange(0,99999);
+  try{ await navigator.clipboard.writeText(el.value); alert("Copiado!"); }
+  catch(e){ try{ document.execCommand("copy"); alert("Copiado!"); }
+    catch(_){ alert("Não consegui copiar sozinho. Toque no código, segure e copie."); } }
+}
 
 // ---------- minha conta ----------
 const STATUS_LABEL={pending:"⏳ aguardando pagamento da taxa",live:"🔴 ao vivo",ended:"encerrado",rejected:"recusado",cancelled:"cancelado"};
 async function viewAccount(){
+  if(!sessionReady){ $("#app").innerHTML='<div class="card empty"><p class="muted">Carregando sua conta...</p></div>'; return; }
   if(needServer()){ $("#app").innerHTML='<div class="card empty"><h2>Site em ativação</h2></div>'; return; }
   if(needLogin("#/conta")){ $("#app").innerHTML='<div class="card empty"><h2>Entre na sua conta</h2></div>'; return; }
   $("#app").innerHTML='<p class="muted">Carregando sua conta...</p>';
@@ -757,12 +843,12 @@ async function viewAccount(){
       + (!profileComplete(d.profile)
           ? '<div class="warn" style="margin:10px 0">Cadastro incompleto: complete CPF e endereço para poder anunciar e dar lance.</div>'
             + '<p><button class="btn" onclick="openCompleteProfile(\'#/conta\')">Completar cadastro agora</button></p>' : '')
-      + (notifs.length?'<h3>Avisos</h3>'+notifs.slice(0,10).map(n=>'<p>'+(n.read_at?'':'🆕 ')+esc(n.message)
+      + (notifs.length?'<h3>Avisos</h3>'+notifs.slice(0,50).map(n=>'<p>'+(n.read_at?'':'🆕 ')+esc(n.message)
           +' <span class="muted">'+new Date(n.created_at).toLocaleString("pt-BR")+'</span></p>').join(""):'')
       + '</div>'
       + '<div class="card"><h3>Meus itens anunciados</h3>'
       + ((d.my_items||[]).length? d.my_items.map(i=>'<div style="border-bottom:1px solid var(--line);padding:12px 0">'
-          +'<strong>'+esc(i.title)+'</strong> · '+(STATUS_LABEL[i.status]||i.status)
+          +'<strong>'+esc(i.title)+'</strong> · '+(STATUS_LABEL[i.status]||esc(i.status))
           +'<br><span class="muted">Inicial '+brl(i.start_cents)+' · atual '+brl(i.current_cents)+' · '+i.bids_count+' lance(s) · '+i.duration_days+' dia(s)'
           +' · taxa '+brl(i.listing_fee_cents)+' ('+(i.fee_status==="confirmed"?"confirmada":"aguardando confirmação")+')'
           +' · comissão '+pct(i.commission_bps)+'</span>'
@@ -783,7 +869,7 @@ async function viewAccount(){
       + '<div class="card"><h3>Meus lances</h3>'
       + ((d.my_bids||[]).length? '<table><tr><th>Item</th><th>Meu lance</th><th>Situação</th></tr>'
           + d.my_bids.map(b=>'<tr><td><a href="#/item/'+b.item_id+'">'+esc(b.title)+'</a></td><td>'+brl(b.my_amount_cents)+'</td><td>'
-            +(b.won?"🏆 você venceu":b.status==="ended"?"encerrado":b.winning?"✅ na frente":"⚠️ cobriram seu lance")+'</td></tr>').join("")
+            +(b.won?"🏆 você venceu":b.status==="cancelled"?"cancelado":b.status==="rejected"?"recusado":b.status==="ended"?"encerrado":b.winning?"✅ na frente":"⚠️ cobriram seu lance")+'</td></tr>').join("")
           + '</table>'
         : '<p class="muted">Você ainda não deu lance em nenhum item.</p><button class="btn alt" onclick="go(\'#/leiloes\')">Ver leilões</button>')
       + '</div>'
@@ -822,7 +908,8 @@ async function viewAdmin(){
 async function adminSetup(){
   const btn=$("#adSetupBtn"); if(btn&&btn.disabled) return;
   if(btn){ btn.disabled=true; btn.textContent="Criando..."; }
-  try{ if($("#adPass").value!==$("#adPass2").value) throw new Error("As senhas não conferem.");
+  try{ if($("#adPass").value.length<8) throw new Error("A senha do Admin precisa de pelo menos 8 caracteres.");
+    if($("#adPass").value!==$("#adPass2").value) throw new Error("As senhas não conferem.");
     await rpc("leilao_admin_setup_password",{p_password:$("#adPass").value});
     adminToken=await rpc("leilao_admin_login",{p_password:$("#adPass").value});
     await adminPanel();
@@ -1024,10 +1111,12 @@ async function adminPanel(){
     + '</div>';
   startCountdowns();
 }
+let adminBusy=false;
 async function adminCall(fn,args,okMsg){
+  if(adminBusy) return; adminBusy=true;
   try{ await rpc(fn,Object.assign({p_token:adminToken},args||{}));
     await loadSettings(); await adminPanel(); if(okMsg) showOk("#adOk",okMsg);
-  }catch(e){ showErr("#adErr",e); }
+  }catch(e){ showErr("#adErr",e); }finally{ adminBusy=false; }
 }
 const adminFee=(id,ok)=>adminCall("leilao_admin_confirm_fee",{p_id:id,p_confirmed:ok},ok?"Taxa confirmada. Agora aprove para pôr no ar.":"Confirmação desfeita.");
 const adminApprove=id=>{ if(confirm("Aprovar e pôr no ar? A contagem regressiva começa agora.")) adminCall("leilao_admin_approve_item",{p_id:id},"Item no ar! Contagem começando."); };
@@ -1036,13 +1125,16 @@ const adminCancel=id=>{ if(confirm("Cancelar este leilão ao vivo?")) adminCall(
 const adminCommission=(id,ok)=>adminCall("leilao_admin_mark_commission",{p_id:id,p_received:ok},ok?"Comissão marcada como recebida.":"Marcação desfeita.");
 async function adminSaveSettings(){
   const fee=parseBRL($("#cfgFee").value);
-  const commissionBps=Math.round(parseFloat(String($("#cfgCommission").value).replace(",","."))*100);
-  if(isNaN(commissionBps)) return showErr("#adErr",new Error("Comissão inválida."));
+  const commissionBps=Math.round(parseFloat(String($("#cfgCommission").value).trim().replace(",","."))*100);
+  if(isNaN(commissionBps)||commissionBps<0||commissionBps>10000)
+    return showErr("#adErr",new Error("Comissão inválida: informe de 0 a 100 (ex.: 10 ou 10,5)."));
+  if(fee>100000) return showErr("#adErr",new Error("Taxa de anúncio alta demais. Confira o valor."));
   adminCall("leilao_admin_save_settings",{p_listing_fee_cents:fee,p_commission_bps:commissionBps,
     p_owner_whatsapp:$("#cfgWhats").value,p_owner_pix_key:$("#cfgPix").value,
     p_owner_pix_name:$("#cfgPixName").value,p_responsible_name:$("#cfgResp").value},"Configurações salvas.");
 }
 async function adminChangePass(){
+  if($("#cfgNewPass").value.length<8) return showErr("#adErr",new Error("A nova senha do Admin precisa de pelo menos 8 caracteres."));
   try{ await rpc("leilao_admin_change_password",{p_token:adminToken,p_new:$("#cfgNewPass").value});
     adminToken=null; alert("Senha trocada. Entre no Admin com a nova senha."); viewAdmin();
   }catch(e){ showErr("#adErr",e); }
@@ -1087,7 +1179,6 @@ function trackVisit(){
     if(!sb) return;
     if((location.hash||"").startsWith("#/admin")) return;
     if(sessionStorage.getItem("leilao_visit_tracked")) return;
-    sessionStorage.setItem("leilao_visit_tracked","1");
     let visitor=localStorage.getItem("leilao_visitor");
     if(!visitor){
       visitor=(window.crypto&&crypto.randomUUID)?crypto.randomUUID()
@@ -1097,7 +1188,8 @@ function trackVisit(){
     rpc("leilao_track_visit",{p_visitor:visitor,
       p_path:(location.pathname+(location.hash||"")).slice(0,300),
       p_referrer:(document.referrer||"").slice(0,500),
-      p_user_agent:(navigator.userAgent||"").slice(0,300)}).catch(()=>{});
+      p_user_agent:(navigator.userAgent||"").slice(0,300)})
+      .then(()=>sessionStorage.setItem("leilao_visit_tracked","1")).catch(()=>{});
   }catch(e){ /* contar visita nunca pode travar o site */ }
 }
 
@@ -1116,16 +1208,20 @@ async function render(){
   if(hash==="#/como-funciona") return viewHow();
   if(hash==="#/termos") return viewTerms();
   if(hash==="#/privacidade") return viewPrivacy();
-  return viewHome();
+  location.hash="#/"; return;
 }
-window.addEventListener("hashchange",render);
+window.addEventListener("hashchange",()=>{ closeModal(); trackVisit(); render(); });
+$("#sheet").addEventListener("keydown",e=>{
+  if(e.key!=="Enter"||e.target.tagName==="TEXTAREA") return;
+  const b=$("#sheet .btn:not(:disabled)"); if(b){ e.preventDefault(); b.click(); }
+});
 (async function init(){
   trackVisit();
   if(!sb) $("#setupBanner").classList.remove("hidden");
   render();
   await Promise.all([loadSettings(),refreshSession()]); sessionReady=true;
   renderNav();
-  if((location.hash||"#/")==="#/admin"||(location.hash||"").startsWith("#/conta")) render();
+  closeModal(); render(); // sessão e taxas reais: redesenha a rota atual uma vez
   // chegou pelo link "Esqueci minha senha": abre a tela de nova senha
   if(recoveryPending && user) openRecovery();
   else if(recoveryPending){
