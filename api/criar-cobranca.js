@@ -1,4 +1,6 @@
-// Gera cobrança Pix (pacote de anúncios ou comissão) no Asaas do dono.
+// Gera cobrança Pix ou cartão (pacote ou comissão) no Asaas do dono.
+// Cartão só na página hospedada do Asaas (invoiceUrl); nunca coletamos cartão aqui.
+// Valor sempre lido do banco; só o vendedor do item pode gerar.
 const { sbAdmin, asaas, userFromToken } = require("./_ajuda");
 
 module.exports = async (req, res) => {
@@ -6,11 +8,13 @@ module.exports = async (req, res) => {
     if (req.method !== "POST") return res.status(405).json({ error: "Método não permitido" });
     const user = await userFromToken(req);
     if (!user?.id) return res.status(401).json({ error: "Entre na sua conta para pagar." });
-    const { item_id, tipo } = req.body || {};
+    const { item_id, tipo, forma } = req.body || {};
+    const formaPag = forma === "cartao" ? "cartao" : "pix";
     if (!["pacote", "comissao"].includes(tipo))
       return res.status(400).json({ error: "Anúncio agora é por pacote: 5 anúncios por R$ 15,00." });
     if (tipo === "comissao" && !item_id)
       return res.status(400).json({ error: "Pedido inválido." });
+
     let item = null;
     if (tipo === "comissao") {
       const items = await sbAdmin(
@@ -22,15 +26,18 @@ module.exports = async (req, res) => {
       if (item.seller_id !== user.id)
         return res.status(403).json({ error: "Só o vendedor do item paga essa cobrança." });
     }
+
     let cents, descricao, externalRef;
     if (tipo === "pacote") {
       cents = 1500;
       descricao = "Pacote de 5 anúncios — Leilão de Produtos";
-      externalRef = "leilao:pacote:" + user.id + ":" + require("crypto").randomUUID();
+      externalRef = "leilao:pacote:" + user.id + ":" +
+        require("crypto").randomUUID();
       await sbAdmin("/rest/v1/leilao_credit_purchases", {
         method: "POST",
         headers: { Prefer: "return=minimal" },
-        body: JSON.stringify({ user_id: user.id, external_ref: externalRef, amount_cents: cents, credits: 5 }),
+        body: JSON.stringify({ user_id: user.id, external_ref: externalRef,
+          amount_cents: cents, credits: 5 }),
       });
     } else {
       if (item.commission_status === "received")
@@ -40,41 +47,72 @@ module.exports = async (req, res) => {
       cents = item.commission_cents;
       descricao = "Comissão de venda — " + item.title;
       externalRef = "leilao:comissao:" + item.id;
-      if (cents < 1500)
-        return res.status(400).json({ error: "Comissão abaixo de R$ 15,00 não gera Pix automático. Fale com o suporte no WhatsApp para acertar." });
+      if (cents < 1500 && formaPag === "pix")
+        return res.status(400).json({ error: "Comissão abaixo de R$ 15,00 não gera Pix automático. Pague no cartão ou fale com o suporte no WhatsApp para acertar." });
     }
     if (!cents || cents < 1) return res.status(400).json({ error: "Valor inválido." });
-    const profiles = await sbAdmin("/rest/v1/leilao_profiles?id=eq." + user.id + "&select=name,email,cpf,whatsapp");
+
+    const profiles = await sbAdmin(
+      "/rest/v1/leilao_profiles?id=eq." + user.id + "&select=name,email,cpf,whatsapp"
+    );
     const p = profiles?.[0] || {};
     const cpf = String(p.cpf || "").replace(/\D/g, "");
     if (!p.name || cpf.length !== 11)
       return res.status(400).json({ error: "Complete seu cadastro (nome e CPF) para pagar." });
+
+    // cliente no Asaas: reaproveita pelo CPF, senão cria
     let customer = null;
     const found = await asaas("/customers?cpfCnpj=" + cpf + "&limit=1");
     if (found?.data?.length) customer = found.data[0];
     if (!customer) {
       customer = await asaas("/customers", {
         method: "POST",
-        body: JSON.stringify({ name: p.name, cpfCnpj: cpf, email: p.email || user.email,
-          mobilePhone: String(p.whatsapp || "").replace(/\D/g, "") || undefined, externalReference: user.id }),
+        body: JSON.stringify({
+          name: p.name,
+          cpfCnpj: cpf,
+          email: p.email || user.email,
+          mobilePhone: String(p.whatsapp || "").replace(/\D/g, "") || undefined,
+          externalReference: user.id,
+        }),
       });
     }
+
     const due = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10);
     const payment = await asaas("/payments", {
       method: "POST",
-      body: JSON.stringify({ customer: customer.id, billingType: "PIX", value: cents / 100,
-        dueDate: due, description: descricao.slice(0, 500), externalReference: externalRef }),
+      body: JSON.stringify({
+        customer: customer.id,
+        billingType: formaPag === "cartao" ? "CREDIT_CARD" : "PIX",
+        value: cents / 100,
+        dueDate: due,
+        description: descricao.slice(0, 500),
+        externalReference: externalRef,
+      }),
     });
+    if (formaPag === "cartao") {
+      if (!payment.invoiceUrl)
+        return res.status(502).json({ error: "O Asaas não devolveu a página de pagamento no cartão. Tente no Pix ou fale com o suporte." });
+      return res.status(200).json({
+        payment_id: payment.id,
+        valor_cents: cents,
+        forma: "cartao",
+        invoice_url: payment.invoiceUrl,
+      });
+    }
     const qr = await asaas("/payments/" + payment.id + "/pixQrCode");
-    return res.status(200).json({ payment_id: payment.id, valor_cents: cents,
+    return res.status(200).json({
+      payment_id: payment.id,
+      valor_cents: cents,
+      forma: "pix",
       copia_e_cola: qr.payload,
       qr_imagem: qr.encodedImage ? "data:image/png;base64," + qr.encodedImage : null,
-      expira_em: qr.expirationDate || null });
+      expira_em: qr.expirationDate || null,
+    });
   } catch (e) {
     console.error("criar-cobranca:", e?.message || e);
     const m = String(e?.message || "");
     const codigo = (m.match(/^(CONFIG_FALTANDO:[A-Z_]+|BANCO_\d+|ASAAS_\d+)/) || [])[1] || "ERRO_INTERNO";
     const detalhe = codigo.startsWith("ASAAS_") ? m.slice(m.indexOf(":") + 1).slice(0, 160) : "";
-    return res.status(500).json({ error: "Não consegui gerar o Pix agora (" + codigo + (detalhe ? ": " + detalhe : "") + "). Tente de novo em instantes." });
+    return res.status(500).json({ error: "Não consegui gerar o pagamento agora (" + codigo + (detalhe ? ": " + detalhe : "") + "). Tente de novo em instantes." });
   }
 };
