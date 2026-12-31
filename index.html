@@ -706,16 +706,9 @@ async function submitListing(){
       + 'A contagem de '+listingDuration+' dia(s) só começa quando o pagamento da taxa é confirmado.</p>'
       + '<p><button class="btn" onclick="pagarPix(\''+r.item_id+'\',\'taxa\',this)">Pagar taxa no Pix (automático)</button></p>'
       + '<div id="pixBox-'+r.item_id+'-taxa"></div>'
-      + (r.owner_pix_key
-        ? '<label>Chave Pix da plataforma'+(r.owner_pix_name?' ('+esc(r.owner_pix_name)+')':'')+'</label>'
-          + '<div class="row"><input id="feePix" readonly value="'+esc(r.owner_pix_key)+'" style="flex:2">'
-          + '<button class="btn alt" onclick="copyText(\'#feePix\')">Copiar chave</button></div>'
-          + '<p class="muted">Pague '+brl(r.listing_fee_cents)+' no seu banco e envie o comprovante'
-          + (r.owner_whatsapp?' no <a href="'+whatsLink(r.owner_whatsapp,"Olá! Paguei a taxa de anúncio do meu item no Leilão de Produtos.")+'" target="_blank" rel="noopener">WhatsApp da plataforma</a>':' para a plataforma')
-          + '. Se pagar pela chave manual, envie o comprovante; pelo botão acima a confirmação é automática.</p>'
-        : '<div class="warn" style="margin:10px 0">A chave Pix da plataforma ainda não foi cadastrada pelo dono. Seu anúncio ficou guardado aguardando; o dono confirma a taxa com você'
-          + (r.owner_whatsapp?' pelo <a href="'+whatsLink(r.owner_whatsapp,"Olá! Anunciei um item no Leilão de Produtos e quero pagar a taxa.")+'" target="_blank" rel="noopener">WhatsApp</a>':'')+'.</div>')
+      + '<p class="muted">Use o Pix copia e cola acima: o valor de '+brl(r.listing_fee_cents)+' já vem preenchido, é só colar no banco e confirmar. Não precisa digitar valor nem enviar comprovante.</p>'
       + '<p><button class="btn alt" onclick="go(\'#/conta\')">Ver em Minha conta</button></p>';
+    pagarPix(r.item_id,'taxa',null);
   }catch(e){ showErr("#sellErr",e); const b=$("#sBtn"); if(b){b.disabled=false;b.textContent="Enviar anúncio";} }
 }
 async function pagarPix(itemId,tipo,btn){
@@ -732,7 +725,7 @@ async function pagarPix(itemId,tipo,btn){
     if(box) box.innerHTML='<div style="text-align:center;margin:10px 0">'
       +(d.qr_imagem?'<img src="'+d.qr_imagem+'" alt="QR Code Pix" style="width:220px;max-width:80%">':'')
       +'<p><strong>'+brl(d.valor_cents)+'</strong> — pague no Pix que a confirmação é automática, sem enviar comprovante.</p></div>'
-      +'<label>Pix copia e cola</label><div class="row"><input id="pixCC-'+itemId+'" readonly value="'+esc(d.copia_e_cola||"")+'" style="flex:2">'
+      +'<label>Pix copia e cola (valor já preenchido)</label><div class="row"><input id="pixCC-'+itemId+'" readonly value="'+esc(d.copia_e_cola||"")+'" style="flex:2">'
       +'<button class="btn alt" onclick="copyText(\'#pixCC-'+itemId+'\')">Copiar</button></div>'
       +'<p class="muted">Depois de pagar, aguarde alguns segundos e atualize a página: o status muda sozinho.</p>';
   }catch(e){ if(box)box.innerHTML='<div class="warn">'+esc(e.message||e)+'</div>';
