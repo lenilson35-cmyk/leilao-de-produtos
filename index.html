@@ -3,9 +3,9 @@
 <html lang="pt-BR"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Leilão de Produtos — anuncie, dê lance, maior lance leva</title>
-<meta name="description" content="Leilão de Produtos: anuncie seu item por R$ 3,90, escolha a duração de 1 a 15 dias com contagem regressiva ao vivo e venda para o maior lance. Comissão de 10% só quando arremata. Sem compra de lances.">
+<meta name="description" content="Leilão de Produtos: anuncie com o pacote de 5 anúncios por R$ 15,00, escolha a duração de 1 a 15 dias com contagem regressiva ao vivo e venda para o maior lance. Comissão de 10% só quando arremata. Sem compra de lances.">
 <meta property="og:title" content="Leilão de Produtos">
-<meta property="og:description" content="Anuncie por R$ 3,90, contagem regressiva ao vivo, maior lance leva. Comissão de 10% só na venda.">
+<meta property="og:description" content="Pacote de 5 anúncios por R$ 15,00, contagem regressiva ao vivo, maior lance leva. Comissão de 10% só na venda.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://leilao-de-produtos.vercel.app/og-cover.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -104,7 +104,7 @@ footer{text-align:center;color:var(--muted);padding:30px 16px}.hidden{display:no
   Dá para conhecer como funciona, mas cadastro, anúncios e lances ainda não estão abertos.
 </div>
 <section class="hero" id="hero">
-  <span class="pill">Anuncie por R$ 3,90 · maior lance leva · sem compra de lances</span>
+  <span class="pill">Pacote de 5 anúncios por R$ 15,00 · maior lance leva · sem compra de lances</span>
   <h1>Seu item no leilão, com contagem regressiva ao vivo.</h1>
   <p>Você anuncia, escolhe de 1 a 15 dias de leilão e as pessoas cadastradas vão dando lance enquanto o relógio corre. Quando zera, o maior lance leva. Comissão de 10% só quando o item é arrematado.</p>
   <div class="row">
@@ -135,7 +135,7 @@ window.LEILAO_CONFIG = {
   SUPABASE_ANON_KEY: "sb_publishable_CWUXDg4SCYTxZg0LD63pnw_wYey-V8B",
   OWNER_EMAIL: "geoalicelorrane@gmail.com",
   SITE_URL: "https://leilao-de-produtos.vercel.app",
-  LISTING_FEE_CENTS: 390,
+  LISTING_FEE_CENTS: 300,
   COMMISSION_BPS: 1000
 };
 </script>
@@ -147,7 +147,7 @@ const CONFIGURED = CFG.SUPABASE_URL && !CFG.SUPABASE_URL.includes("COLE_AQUI")
   && CFG.SUPABASE_ANON_KEY && !CFG.SUPABASE_ANON_KEY.includes("COLE_AQUI");
 const sb = (CONFIGURED && window.supabase) ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY) : null;
 let user = null, profile = null, isOwner = false, adminToken = null;
-let settings = { listing_fee_cents: CFG.LISTING_FEE_CENTS ?? 390, commission_bps: CFG.COMMISSION_BPS ?? 1000, owner_whatsapp: "", pix_configured: false, responsible_name: "" };
+let settings = { listing_fee_cents: CFG.LISTING_FEE_CENTS ?? 300, commission_bps: CFG.COMMISSION_BPS ?? 1000, owner_whatsapp: "", pix_configured: false, responsible_name: "" };
 let unread = 0, countdownTimer = null, sessionReady = false;
 // retorno do link de recuperação de senha: registrar cedo para não perder
 // o evento quando o Supabase processa o link do e-mail
@@ -191,7 +191,7 @@ function friendly(e){ const m=String(e?.message||e||"");
   if(m.includes("VENDEDOR_NAO_DA_LANCE")) return "Você não pode dar lance no seu próprio item.";
   if(m.includes("LANCE_MINIMO")) return "Lance abaixo do mínimo. Veja o lance mínimo na tela e tente de novo.";
   if(m.includes("LEILAO_ENCERRADO")) return "Este leilão já encerrou.";
-  if(m.includes("TAXA_NAO_CONFIRMADA")) return "Confirme a taxa de anúncio antes de aprovar o item.";
+  if(m.includes("TAXA_NAO_CONFIRMADA")) return "Confirme o anúncio antes de aprovar o item.";
   if(m.includes("SENHA_ERRADA")) return "Senha do Admin errada.";
   if(m.includes("ADMIN_BLOQUEADO")) return "Admin bloqueado por 15 minutos após tentativas erradas.";
   if(m.includes("MAXIMO_5_FOTOS")) return "Máximo de 5 fotos por item.";
@@ -201,6 +201,7 @@ function friendly(e){ const m=String(e?.message||e||"");
   if(m.includes("ACESSO_NAO_AUTORIZADO")) return "Acesso não autorizado.";
   if(m.includes("JA_ESTA_NA_FRENTE")) return "Você já tem o maior lance neste item. Só dê outro lance se cobrirem o seu.";
   if(m.includes("LANCE_ALTO_DEMAIS")) return "Lance alto demais: o máximo é R$ 10.000.000,00.";
+  if(m.includes("SEM_CREDITOS")) return "Você está sem créditos. Compre o pacote de 5 anúncios por R$ 15,00.";
   if(m.includes("ITEM_INDISPONIVEL")||m.includes("LEILAO_ENCERRADO_OU_INDISPONIVEL")) return "Este item não está disponível.";
   if(m.includes("SENHA_NAO_CRIADA")) return "A senha do Admin ainda não foi criada.";
   if(/violates|constraint|duplicate key|invalid input|permission denied|JWT|Failed to fetch|NetworkError|TypeError|Cannot read|undefined|null value|syntax|already exists|rate limit/i.test(m))
@@ -500,7 +501,7 @@ async function loadSettings(){
 }
 function simulatorHtml(){
   return '<div class="card"><h2>Quanto custa vender aqui?</h2>'
-    + '<p>Taxa de anúncio de <strong>'+brl(settings.listing_fee_cents)+' por item postado</strong> e comissão de <strong>'+pct(settings.commission_bps)+' de cada item arrematado</strong>. Sem compra de lances, sem taxa escondida.</p>'
+    + '<p><strong>Pacote de 5 anúncios por R$ 15,00</strong> (sai R$ 3,00 por anúncio, sem mensalidade) e comissão de <strong>'+pct(settings.commission_bps)+' de cada item arrematado</strong>. Sem compra de lances, sem taxa escondida.</p>'
     + '<label>Se o item arrematar por (R$)</label><input id="simValue" inputmode="decimal" value="500" oninput="runSim()">'
     + '<div id="simOut"></div>'
     + '<p class="muted">Exemplo: item vendido por R$ 500 = plataforma ganha '+brl(settings.listing_fee_cents+Math.round(50000*settings.commission_bps/10000))+' ('+brl(settings.listing_fee_cents)+' + '+brl(Math.round(50000*settings.commission_bps/10000))+') e o vendedor fica com '+brl(50000-settings.listing_fee_cents-Math.round(50000*settings.commission_bps/10000))+'.</p></div>';
@@ -510,15 +511,15 @@ function runSim(){
   const commission=Math.round(cents*settings.commission_bps/10000);
   const total=settings.listing_fee_cents+commission;
   $("#simOut").innerHTML='<div class="kpis">'
-    +'<div class="kpi">Taxa de anúncio<b>'+brl(settings.listing_fee_cents)+'</b></div>'
+    +'<div class="kpi">Anúncio (no pacote)<b>'+brl(settings.listing_fee_cents)+'</b></div>'
     +'<div class="kpi">Comissão '+pct(settings.commission_bps)+'<b>'+brl(commission)+'</b></div>'
     +'<div class="kpi">Plataforma ganha<b>'+brl(total)+'</b></div>'
     +'<div class="kpi">Vendedor fica com<b>'+brl(cents-total)+'</b></div></div>';
 }
 function howItWorksHtml(){
   return '<div class="card"><h2>Como funciona</h2><div class="steps">'
-    + '<div class="step"><b class="num">1</b><h3>Anuncie seu item</h3><p>Item de valor alto ou baixo: até 5 fotos e 1 vídeo do item, descrição, preço inicial e duração de 1, 3, 5, 7, 10 ou 15 dias. Taxa de '+brl(settings.listing_fee_cents)+' por item postado.</p></div>'
-    + '<div class="step"><b class="num">2</b><h3>Contagem regressiva</h3><p>Pagou a taxa no Pix, o item entra no ar sozinho, o relógio começa e as pessoas cadastradas dão lances vendo dias, horas, minutos e segundos. Lance no fim prorroga 2 minutos.</p></div>'
+    + '<div class="step"><b class="num">1</b><h3>Anuncie seu item</h3><p>Item de valor alto ou baixo: até 5 fotos e 1 vídeo do item, descrição, preço inicial e duração de 1, 3, 5, 7, 10 ou 15 dias. Anúncio pelo pacote: 5 anúncios por R$ 15,00 (R$ 3,00 cada).</p></div>'
+    + '<div class="step"><b class="num">2</b><h3>Contagem regressiva</h3><p>Usou 1 crédito do pacote, o item entra no ar sozinho, o relógio começa e as pessoas cadastradas dão lances vendo dias, horas, minutos e segundos. Lance no fim prorroga 2 minutos.</p></div>'
     + '<div class="step"><b class="num">3</b><h3>Maior lance leva</h3><p>Quando zera, o maior lance arremata. A plataforma fica com '+pct(settings.commission_bps)+' da venda e vendedor e vencedor se falam para fechar pagamento e entrega.</p></div>'
     + '</div><p class="muted">Exemplo: uma TV anunciada por R$ 15 com 10 dias de contagem — durante os 10 dias o pessoal vai dando lance e o maior leva. É só um exemplo de funcionamento.</p></div>';
 }
@@ -527,7 +528,7 @@ function supportHtml(){
   return '<div class="card" style="text-align:center"><h2>Precisa de ajuda? Fala com o suporte</h2>'
     + '<p>Suporte do Leilão de Produtos com <strong>Lenilson Aires da Silva</strong>, direto no WhatsApp: <strong>+55 84 98806-3687</strong>.</p>'
     + '<p><a class="supportbtn" href="https://wa.me/5584988063687?text=Ol%C3%A1!%20Vim%20pelo%20Leil%C3%A3o%20de%20Produtos%20e%20preciso%20de%20ajuda." target="_blank" rel="noopener">Chamar no WhatsApp</a></p>'
-    + '<p class="muted">Dúvida sobre anúncio, lance ou pagamento da taxa? Chama lá que a gente resolve.</p></div>';
+    + '<p class="muted">Dúvida sobre anúncio, lance ou pacote de anúncios? Chama lá que a gente resolve.</p></div>';
 }
 async function viewHome(){
   const h0=location.hash; let live=[];
@@ -538,7 +539,7 @@ async function viewHome(){
       ? '<h2>🔥 Leilões ao vivo</h2><div class="grid">'+live.slice(0,6).map(itemCard).join("")+'</div>'
         +'<p style="text-align:center"><button class="btn alt" onclick="go(\'#/leiloes\')">Ver todos os leilões</button></p>'
       : '<div class="card empty"><div class="big">🔨</div><h2>Os primeiros leilões estão chegando</h2>'
-        +'<p class="muted">Ainda não há item no ar. Seja um dos primeiros vendedores: anuncie por '+brl(settings.listing_fee_cents)+' e venda para o maior lance.</p>'
+        +'<p class="muted">Ainda não há item no ar. Seja um dos primeiros vendedores: anuncie com o pacote de 5 anúncios por R$ 15,00 e venda para o maior lance.</p>'
         +'<button class="btn" onclick="go(\'#/anunciar\')">Anunciar meu item</button></div>')
     + howItWorksHtml() + simulatorHtml() + faqHtml() + supportHtml();
   runSim(); startCountdowns();
@@ -546,9 +547,9 @@ async function viewHome(){
 function faqHtml(){
   const q=(t,a)=>'<details><summary>'+t+'</summary><p>'+a+'</p></details>';
   return '<div class="card"><h2>Perguntas frequentes</h2>'
-    + q("Preciso comprar lance para participar?","Não. Aqui não tem compra de lances nem créditos: você se cadastra grátis e dá o lance no valor do item. Só o maior lance leva.")
-    + q("Quanto custa anunciar?","Taxa de "+brl(settings.listing_fee_cents)+" por cada item postado. Se o item arrematar, a plataforma fica com "+pct(settings.commission_bps)+" do valor da venda. Os valores aparecem antes de anunciar e antes de dar lance.")
-    + q("Quando começa a contagem regressiva?","Assim que o pagamento da taxa é confirmado — no Pix automático, na hora. A espera do pagamento não come os dias que você escolheu (1, 3, 5, 7, 10 ou 15 dias).")
+    + q("Preciso comprar lance para participar?","Não. Aqui não tem compra de lances: você se cadastra grátis e dá o lance no valor do item. Só o maior lance leva. Crédito aqui é só para anunciar, nunca para dar lance.")
+    + q("Quanto custa anunciar?","Pacote de 5 anúncios por R$ 15,00, sem mensalidade — sai R$ 3,00 por anúncio e cada anúncio usa 1 crédito. Se o item arrematar, a plataforma fica com "+pct(settings.commission_bps)+" do valor da venda.")
+    + q("Quando começa a contagem regressiva?","Assim que o anúncio entra no ar usando 1 crédito do pacote. A espera não come os dias que você escolheu (1, 3, 5, 7, 10 ou 15 dias).")
     + q("E se derem lance no último segundo?","O leilão prorroga 2 minutos a cada lance dado no fim, para ninguém perder por lance de última hora.")
     + q("Como pago e recebo o item?","Ao encerrar, vendedor e vencedor recebem o contato um do outro e fecham pagamento e entrega entre si. Confira o item e combine em local seguro. A comissão da plataforma é acertada com o dono.")
     + q("Quantas fotos e vídeo posso postar?","Cada item pode ter até 5 fotos reais e 1 vídeo opcional (MP4, WebM ou MOV, até 50 MB; MP4 é o formato que toca em mais aparelhos). O vídeo aparece na página do item para quem for dar lance conferir o estado dele.")
@@ -665,9 +666,9 @@ function viewSell(){
     $("#app").innerHTML='<div class="card empty"><h2>Complete seu cadastro</h2><p class="muted">Falta completar nome, WhatsApp, CPF e endereço para anunciar.</p><button class="btn" onclick="openCompleteProfile(\'#/anunciar\')">Completar agora</button></div>'; return; }
   listingPhotos=[]; listingVideo=null; listingDuration=10;
   $("#app").innerHTML='<div class="card"><h2>Anunciar meu item</h2>'
-    + '<p class="muted">Taxa de <strong>'+brl(settings.listing_fee_cents)+' por item postado</strong> e comissão de <strong>'+pct(settings.commission_bps)+' se arrematar</strong>. '
+    + '<p class="muted"><strong>Pacote de 5 anúncios por R$ 15,00</strong> (R$ 3,00 por anúncio, sem mensalidade) e comissão de <strong>'+pct(settings.commission_bps)+' se arrematar</strong>. '
     + 'Exemplo: vendido por R$ 500 = plataforma ganha '+brl(settings.listing_fee_cents+Math.round(50000*settings.commission_bps/10000))+' e você fica com '+brl(50000-settings.listing_fee_cents-Math.round(50000*settings.commission_bps/10000))+'. '
-    + 'Pagou a taxa, o item entra no ar sozinho — a contagem começa aí.</p>'
+    + 'Com crédito na conta, o item entra no ar sozinho — a contagem começa aí. Sem crédito, você compra o pacote no Pix e libera na hora.</p>'
     + '<div class="err" id="sellErr"></div><div class="ok" id="sellOk"></div><div id="sellForm">'
     + '<label>Título do item</label><input id="sTitle" maxlength="120" placeholder="Ex.: TV 43 polegadas seminova">'
     + '<label>Descrição (estado, defeitos, o que acompanha)</label><textarea id="sDesc" rows="4" maxlength="4000"></textarea>'
@@ -684,7 +685,7 @@ function viewSell(){
     + '<div style="flex:1"><label>Incremento mínimo (R$)</label><input id="sInc" inputmode="decimal" value="1,00"></div></div>'
     + '<label>Duração do leilão</label><div class="durs" id="sDurs">'
     + DURATIONS.map(d=>'<button type="button" data-d="'+d+'" class="'+(d===10?"on":"")+'" onclick="pickDuration('+d+')">'+d+(d===1?" dia":" dias")+'</button>').join("")
-    + '</div><p class="muted">A contagem regressiva (dias, horas, minutos e segundos) começa quando o pagamento da taxa é confirmado e o item entra no ar.</p>'
+    + '</div><p class="muted">A contagem regressiva (dias, horas, minutos e segundos) começa quando o item entra no ar usando 1 crédito do pacote.</p>'
     + '<label class="check"><input type="checkbox" id="sRules"> O item é meu, as fotos, o vídeo e a descrição são verdadeiros e não é item proibido (nada ilegal, falsificado, arma, remédio controlado ou documento de outra pessoa).</label>'
     + '<p><button class="btn" style="width:100%" id="sBtn" onclick="submitListing()">Enviar anúncio</button></p>'
     + '</div></div>';
@@ -752,14 +753,22 @@ async function submitListing(){
       p_condition:$("#sCond").value,p_city:$("#sCity").value,p_images:paths,p_video_path:videoPath,
       p_start_cents:start,p_increment_cents:inc,p_duration_days:listingDuration}))[0];
     if(!$("#sellForm")){ go("#/conta"); return; } // navegou no meio: o anúncio existe, o Pix fica em Minha conta
+    if(r.item_status==='live'){
+      $("#sellForm").innerHTML='<h3>✅ Anúncio no ar!</h3>'
+        + '<p>Usou 1 crédito do pacote e a contagem de '+listingDuration+' dia(s) já começou. '
+        + 'Restam <strong>'+r.credits_left+' crédito(s)</strong> na sua conta.</p>'
+        + '<p><button class="btn" onclick="go(\'#/leiloes\')">Ver leilões</button> '
+        + '<button class="btn alt" onclick="go(\'#/conta\')">Minha conta</button></p>';
+      return;
+    }
     $("#sellForm").innerHTML='<h3>✅ Anúncio enviado!</h3>'
-      + '<p>Agora pague a taxa de anúncio de <strong>'+brl(r.listing_fee_cents)+'</strong> para o item entrar no ar. '
-      + 'A contagem de '+listingDuration+' dia(s) só começa quando o pagamento da taxa é confirmado.</p>'
-      + '<p><button class="btn" onclick="pagarPix(\''+r.item_id+'\',\'taxa\',this)">Pagar taxa no Pix (automático)</button></p>'
-      + '<div id="pixBox-'+r.item_id+'-taxa"></div>'
-      + '<p class="muted">Use o Pix copia e cola acima: o valor de '+brl(r.listing_fee_cents)+' já vem preenchido, é só colar no banco e confirmar. Não precisa digitar valor nem enviar comprovante.</p>'
+      + '<p>Você está sem créditos. Compre o <strong>pacote de 5 anúncios por R$ 15,00</strong> no Pix: '
+      + 'assim que confirmar, 1 crédito coloca este item no ar e sobram 4 para os próximos.</p>'
+      + '<p><button class="btn" onclick="pagarPix(\''+r.item_id+'\',\'pacote\',this)">Comprar pacote no Pix (automático)</button></p>'
+      + '<div id="pixBox-'+r.item_id+'-pacote"></div>'
+      + '<p class="muted">Use o Pix copia e cola acima: o valor de R$ 15,00 já vem preenchido, é só colar no banco e confirmar. Não precisa digitar valor nem enviar comprovante.</p>'
       + '<p><button class="btn alt" onclick="go(\'#/conta\')">Ver em Minha conta</button></p>';
-    pagarPix(r.item_id,'taxa',null);
+    pagarPix(r.item_id,'pacote',null);
   }catch(e){ showErr("#sellErr",e); const b=$("#sBtn"); if(b){b.disabled=false;b.textContent="Enviar anúncio";} }
 }
 const pixGerando={};
@@ -798,11 +807,15 @@ async function vigiarPagamento(itemId,tipo){
       const d=await rpc("leilao_my_data");
       const i=(d.my_items||[]).find(x=>x.id===itemId);
       if(!i) return;
-      const pago = tipo==="taxa" ? i.fee_status==="confirmed" : i.commission_status==="received";
+      const pago = tipo==="pacote" ? (d.listing_credits>0 || i.fee_status==="confirmed")
+        : i.commission_status==="received";
       if(pago){
         const box=document.getElementById("pixBox-"+itemId+"-"+tipo);
         if(box) box.innerHTML='<div class="ok" style="display:block">✅ Pagamento confirmado!'
-          +(tipo==="taxa"?' Seu item entrou no ar e a contagem começou.':' Comissão recebida, obrigado!')+'</div>';
+          +(tipo==="pacote"?' Pacote confirmado: créditos na conta. Colocando seu item no ar...':' Comissão recebida, obrigado!')+'</div>';
+        if(tipo==="pacote" && i.status==="pending" && i.fee_status!=="confirmed"){
+          try{ await rpc("leilao_use_credit",{p_item:itemId}); }catch(e){}
+        }
         setTimeout(()=>{ if(location.hash.startsWith("#/conta")||location.hash.startsWith("#/anunciar")) render(); },2500);
         return;
       }
@@ -810,6 +823,11 @@ async function vigiarPagamento(itemId,tipo){
   }
   const w=document.getElementById("pixWait-"+itemId+"-"+tipo);
   if(w) w.textContent="Se você já pagou e não confirmou aqui, atualize a página ou fale com o suporte no WhatsApp.";
+}
+async function usarCredito(itemId,btn){
+  if(btn){btn.disabled=true;btn.textContent="Colocando no ar...";}
+  try{ await rpc("leilao_use_credit",{p_item:itemId}); render(); }
+  catch(e){ alert(friendly(e)); if(btn){btn.disabled=false;btn.textContent="Usar 1 crédito e colocar no ar";} }
 }
 async function copyText(sel){
   const el=$(sel); if(!el) return;
@@ -820,7 +838,7 @@ async function copyText(sel){
 }
 
 // ---------- minha conta ----------
-const STATUS_LABEL={pending:"⏳ aguardando pagamento da taxa",live:"🔴 ao vivo",ended:"encerrado",rejected:"recusado",cancelled:"cancelado"};
+const STATUS_LABEL={pending:"⏳ aguardando crédito do pacote",live:"🔴 ao vivo",ended:"encerrado",rejected:"recusado",cancelled:"cancelado"};
 async function viewAccount(){
   if(!sessionReady){ $("#app").innerHTML='<div class="card empty"><p class="muted">Carregando sua conta...</p></div>'; return; }
   if(needServer()){ $("#app").innerHTML='<div class="card empty"><h2>Site em ativação</h2></div>'; return; }
@@ -847,11 +865,15 @@ async function viewAccount(){
       + (notifs.length?'<h3>Avisos</h3>'+notifs.slice(0,50).map(n=>'<p>'+(n.read_at?'':'🆕 ')+esc(n.message)
           +' <span class="muted">'+new Date(n.created_at).toLocaleString("pt-BR")+'</span></p>').join(""):'')
       + '</div>'
+      + '<div class="card"><h3>🎟️ Créditos de anúncio: '+Number(d.listing_credits||0)+'</h3>'
+      + '<p class="muted">Pacote de 5 anúncios por R$ 15,00, sem mensalidade. Cada anúncio usa 1 crédito e entra no ar na hora.</p>'
+      + '<p><button class="btn" onclick="pagarPix(\'conta\',\'pacote\',this)">Comprar pacote de 5 por R$ 15,00 no Pix</button></p>'
+      + '<div id="pixBox-conta-pacote"></div></div>'
       + '<div class="card"><h3>Meus itens anunciados</h3>'
       + ((d.my_items||[]).length? d.my_items.map(i=>'<div style="border-bottom:1px solid var(--line);padding:12px 0">'
           +'<strong>'+esc(i.title)+'</strong> · '+(STATUS_LABEL[i.status]||esc(i.status))
           +'<br><span class="muted">Inicial '+brl(i.start_cents)+' · atual '+brl(i.current_cents)+' · '+i.bids_count+' lance(s) · '+i.duration_days+' dia(s)'
-          +' · taxa '+brl(i.listing_fee_cents)+' ('+(i.fee_status==="confirmed"?"confirmada":"aguardando confirmação")+')'
+          +' · anúncio '+(i.fee_status==="confirmed"?"confirmado (1 crédito)":"aguardando crédito")
           +' · comissão '+pct(i.commission_bps)+'</span>'
           +'<br><span class="muted">'+(i.images?.length||0)+' foto(s)'+(i.video_path?' · 1 vídeo':' · sem vídeo')+'</span>'
       +(i.images?.length?'<div class="gallery" style="margin:8px 0">'+i.images.map(pth=>'<img style="height:110px" src="'+esc(imgUrl(pth))+'" alt="">').join("")+'</div>':'')
@@ -861,7 +883,9 @@ async function viewAccount(){
               +' · comissão '+brl(i.commission_cents)+' · você fica com '+brl(i.seller_net_cents)
               +(i.winner_whatsapp?' · <a href="'+whatsLink(i.winner_whatsapp,"Olá! Você venceu meu leilão de "+i.title+". Vamos fechar?")+'" target="_blank" rel="noopener">Chamar no WhatsApp</a>':''):'')
           +(i.fee_status!=="confirmed"&&i.status==="pending"
-              ?'<br><button class="btn" onclick="pagarPix(\''+i.id+'\',\'taxa\',this)">Pagar taxa de '+brl(i.listing_fee_cents)+' no Pix (automático)</button><div id="pixBox-'+i.id+'-taxa"></div>':'')
+              ? (Number(d.listing_credits||0)>0
+                ?'<br><button class="btn" onclick="usarCredito(\''+i.id+'\',this)">Usar 1 crédito e colocar no ar</button>'
+                :'<br><button class="btn" onclick="pagarPix(\''+i.id+'\',\'pacote\',this)">Comprar pacote de 5 anúncios por R$ 15,00 no Pix</button><div id="pixBox-'+i.id+'-pacote"></div>'):'')
           +(i.commission_status==="pending"&&i.commission_cents
               ?'<br><button class="btn" onclick="pagarPix(\''+i.id+'\',\'comissao\',this)">Pagar comissão de '+brl(i.commission_cents)+' no Pix (automático)</button><div id="pixBox-'+i.id+'-comissao"></div>':'')
           +'</div>').join("")
@@ -964,8 +988,8 @@ async function adminPanel(){
     ["Senha do Admin criada", true],
     ["Responsável pela plataforma identificado (rodapé/Termos)", !!s.responsible_name],
     ["WhatsApp da plataforma cadastrado", !!s.owner_whatsapp],
-    ["Chave Pix cadastrada (receber taxa e comissão)", !!s.owner_pix_key],
-    ["Taxa de anúncio definida ("+brl(s.listing_fee_cents)+" por item)", s.listing_fee_cents>0],
+    ["Chave Pix cadastrada (receber pacote e comissão)", !!s.owner_pix_key],
+    ["Pacote definido (5 anúncios por R$ 15,00)", true],
     ["Comissão definida ("+pct(s.commission_bps)+" do arrematado)", s.commission_bps>0],
     ["Primeiro item no ar", num(t.items_live)+num(t.items_ended)>0]
   ];
@@ -973,8 +997,8 @@ async function adminPanel(){
     let actions="";
     if(i.status==="pending"){
       actions = (i.fee_status!=="confirmed"
-        ? '<button class="btn small green" onclick="adminFee(\''+i.id+'\',true)">Confirmar taxa '+brl(i.listing_fee_cents)+'</button> '
-        : '<button class="btn small alt" onclick="adminFee(\''+i.id+'\',false)">Desfazer taxa</button> '
+        ? '<button class="btn small green" onclick="adminFee(\''+i.id+'\',true)">Confirmar anúncio</button> '
+        : '<button class="btn small alt" onclick="adminFee(\''+i.id+'\',false)">Desfazer confirmação</button> '
           +'<button class="btn small" onclick="adminApprove(\''+i.id+'\')">Aprovar e pôr no ar ('+i.duration_days+' dia(s))</button> ')
         + '<button class="btn small danger" onclick="adminReject(\''+i.id+'\')">Recusar</button>';
     } else if(i.status==="live"){
@@ -989,7 +1013,7 @@ async function adminPanel(){
       +'<br><span class="muted">Vendedor '+esc(i.seller_name||"")+' · '+esc(i.seller_email||"")
       +(i.seller_whatsapp?' · <a href="'+whatsLink(i.seller_whatsapp,"Olá! Sou do Leilão de Produtos, sobre seu item "+i.title+".")+'" target="_blank" rel="noopener">WhatsApp</a>':'')
       +'<br>Inicial '+brl(i.start_cents)+' · atual '+brl(i.current_cents)+' · '+i.bids_count+' lance(s) · '+i.duration_days+' dia(s)'
-      +' · taxa '+brl(i.listing_fee_cents)+' ('+i.fee_status+') · comissão '+pct(i.commission_bps)+'</span>'
+      +' · anúncio '+i.fee_status+' · comissão '+pct(i.commission_bps)+'</span>'
       +'<br><span class="muted">'+(i.images?.length||0)+' foto(s)'+(i.video_path?' · 1 vídeo':' · sem vídeo')+'</span>'
       +(i.images?.length?'<div class="gallery" style="margin:8px 0">'+i.images.map(pth=>'<img style="height:110px" src="'+esc(imgUrl(pth))+'" alt="">').join("")+'</div>':'')
       +itemVideoHtml(i,"adminvideo")
@@ -1001,7 +1025,7 @@ async function adminPanel(){
       +'</div>';
   };
   const statusRows=(d.items_by_status||[]).map(r=>({
-    label:{pending:"Aguardando pagamento",live:"Ao vivo",ended:"Encerrados",
+    label:{pending:"Aguardando crédito",live:"Ao vivo",ended:"Encerrados",
            rejected:"Recusados",cancelled:"Cancelados"}[r.status]||r.status,
     total:r.total}));
   const catRows=(d.items_by_category||[]).map(r=>({label:r.category,total:r.total}));
@@ -1034,12 +1058,12 @@ async function adminPanel(){
     + '<div class="kpi">Itens no total<b>'+num(t.items_total)+'</b><small>'+num(t.items_pending)+' aguardando · '+num(t.items_live)+' ao vivo</small></div>'
     + '<div class="kpi">Encerrados<b>'+num(t.items_ended)+'</b><small>'+num(t.items_ended_sold)+' arrematado(s)</small></div>'
     + '<div class="kpi">Total arrematado<b>'+brl(t.gmv_cents)+'</b></div>'
-    + '<div class="kpi">Receita já recebida<b>'+brl(t.revenue_received_cents)+'</b><small>taxas confirmadas + comissão recebida</small></div>'
-    + '<div class="kpi">Receita a receber<b>'+brl(t.revenue_receivable_cents)+'</b><small>taxas aguardando + comissão pendente</small></div>'
+    + '<div class="kpi">Receita já recebida<b>'+brl(t.revenue_received_cents)+'</b><small>pacotes vendidos + comissão recebida</small></div>'
+    + '<div class="kpi">Receita a receber<b>'+brl(t.revenue_receivable_cents)+'</b><small>comissão pendente</small></div>'
     + '</div>'
     + '<h3>Receita detalhada</h3><div class="kpis">'
-    + '<div class="kpi">Taxas confirmadas<b>'+brl(t.fees_confirmed_cents)+'</b></div>'
-    + '<div class="kpi">Taxas aguardando<b>'+brl(t.fees_pending_cents)+'</b></div>'
+    + '<div class="kpi">Pacotes vendidos<b>'+num(t.packages_sold)+'</b><small>'+brl(t.package_revenue_cents)+' recebidos</small></div>'
+    + '<div class="kpi">Créditos nas contas<b>'+num(t.credits_outstanding)+'</b><small>ainda não usados</small></div>'
     + '<div class="kpi">Comissão a receber<b>'+brl(t.commission_receivable_cents)+'</b></div>'
     + '<div class="kpi">Comissão recebida<b>'+brl(t.commission_received_cents)+'</b></div>'
     + '</div>'
@@ -1096,18 +1120,18 @@ async function adminPanel(){
         : '<p class="muted">Nenhum usuário cadastrado ainda.</p>')
     + '</div>'
     + '<div class="card"><h3>Configurações da plataforma</h3>'
-    + '<div class="row"><div style="flex:1"><label>Taxa de anúncio por item (R$)</label><input id="cfgFee" inputmode="decimal" value="'+(s.listing_fee_cents/100).toFixed(2).replace(".",",")+'"></div>'
+    + '<div class="row"><div style="flex:1"><label>Valor por anúncio no pacote (R$)</label><input id="cfgFee" inputmode="decimal" value="'+(s.listing_fee_cents/100).toFixed(2).replace(".",",")+'"></div>'
     + '<div style="flex:1"><label>Comissão do arrematado (%)</label><input id="cfgCommission" inputmode="decimal" value="'+(s.commission_bps/100).toString().replace(".",",")+'"></div></div>'
     + '<label>Responsável pela plataforma (nome que aparece no rodapé e nos Termos)</label><input id="cfgResp" value="'+esc(s.responsible_name||"")+'" placeholder="Ex.: nome do dono ou da empresa">'
     + '<label>WhatsApp da plataforma (suporte)</label><input id="cfgWhats" inputmode="tel" value="'+esc(s.owner_whatsapp||"")+'" placeholder="(84) 99999-9999">'
-    + '<label>Chave Pix da plataforma (receber taxa e comissão)</label><input id="cfgPix" value="'+esc(s.owner_pix_key||"")+'" autocomplete="off">'
+    + '<label>Chave Pix da plataforma (receber pacote e comissão)</label><input id="cfgPix" value="'+esc(s.owner_pix_key||"")+'" autocomplete="off">'
     + '<label>Nome do recebedor do Pix</label><input id="cfgPixName" value="'+esc(s.owner_pix_name||"")+'">'
     + '<p class="muted">Cole a chave Pix só aqui dentro do Admin, nunca no chat nem no código. Anúncios já postados mantêm os valores da época.</p>'
     + '<p><button class="btn" onclick="adminSaveSettings()">Salvar configurações</button> '
     + '<button class="btn alt" onclick="adminLogout()">Bloquear Admin</button></p>'
     + '<h3>Trocar senha do Admin</h3>' + passwordField("cfgNewPass","Nova senha","new-password")
     + '<p><button class="btn alt" onclick="adminChangePass()">Trocar senha</button></p></div>'
-    + '<div class="card"><h3>Itens (aguardando pagamento primeiro)</h3>'
+    + '<div class="card"><h3>Itens (aguardando crédito primeiro)</h3>'
     + ((d.items||[]).length? d.items.map(itemRow).join("") : '<p class="muted">Nenhum item anunciado ainda.</p>')
     + '</div>';
   startCountdowns();
@@ -1119,7 +1143,7 @@ async function adminCall(fn,args,okMsg){
     await loadSettings(); await adminPanel(); if(okMsg) showOk("#adOk",okMsg);
   }catch(e){ showErr("#adErr",e); }finally{ adminBusy=false; }
 }
-const adminFee=(id,ok)=>adminCall("leilao_admin_confirm_fee",{p_id:id,p_confirmed:ok},ok?"Taxa confirmada. Agora aprove para pôr no ar.":"Confirmação desfeita.");
+const adminFee=(id,ok)=>adminCall("leilao_admin_confirm_fee",{p_id:id,p_confirmed:ok},ok?"Anúncio confirmado. Agora aprove para pôr no ar.":"Confirmação desfeita.");
 const adminApprove=id=>{ if(confirm("Aprovar e pôr no ar? A contagem regressiva começa agora.")) adminCall("leilao_admin_approve_item",{p_id:id},"Item no ar! Contagem começando."); };
 const adminReject=id=>{ if(confirm("Recusar este anúncio?")) adminCall("leilao_admin_reject_item",{p_id:id},"Anúncio recusado."); };
 const adminCancel=id=>{ if(confirm("Cancelar este leilão ao vivo?")) adminCall("leilao_admin_cancel_item",{p_id:id},"Leilão cancelado."); };
@@ -1148,7 +1172,7 @@ async function adminLogout(){
 // ---------- páginas de texto ----------
 function viewHow(){ $("#app").innerHTML=howItWorksHtml()+simulatorHtml()+faqHtml()
   +'<div class="card"><h2>Regras da casa</h2><ul>'
-  +'<li>Só o maior lance vence. Não há compra de lances, créditos nem menor lance.</li>'
+  +'<li>Só o maior lance vence. Não há compra de lances nem menor lance; crédito é só para anunciar.</li>'
   +'<li>Lance dado é compromisso: se vencer, você paga o valor do lance ao vendedor.</li>'
   +'<li>Vendedor não dá lance no próprio item; lance combinado para inflar preço pode cancelar o leilão e a conta.</li>'
   +'<li>Cada item pode ter até 5 fotos e 1 vídeo (MP4, WebM ou MOV, até 50 MB). Fotos, vídeo e descrição têm que ser verdadeiros e do item anunciado, com defeitos declarados.</li>'
@@ -1156,11 +1180,11 @@ function viewHow(){ $("#app").innerHTML=howItWorksHtml()+simulatorHtml()+faqHtml
   +'<li>Pagamento e entrega são combinados entre vendedor e vencedor; confira o item e prefira local público e seguro.</li>'
   +'</ul></div>'; runSim(); }
 function viewTerms(){ $("#app").innerHTML='<div class="card"><h2>Termos de uso</h2>'
-  +'<p>O Leilão de Produtos é uma plataforma onde pessoas cadastradas anunciam os próprios itens e outras pessoas cadastradas dão lances. Só o maior lance vence ao fim da contagem regressiva. Não vendemos lances nem créditos e não há menor lance.</p>'
-  +'<p><strong>Custos:</strong> taxa de anúncio de '+brl(settings.listing_fee_cents)+' por item postado, paga por quem anuncia, e comissão de '+pct(settings.commission_bps)+' sobre o valor de cada item arrematado. Os valores vigentes aparecem antes de anunciar e antes de dar lance; anúncios já postados mantêm os valores da época.</p>'
-  +'<p><strong>Anúncio:</strong> o item entra no ar assim que o pagamento da taxa é confirmado (no Pix automático, na hora). A duração escolhida (1, 3, 5, 7, 10 ou 15 dias) conta a partir daí. A plataforma pode retirar anúncio que desrespeite as regras. Lance dado nos últimos 2 minutos prorroga o encerramento em 2 minutos.</p>'
+  +'<p>O Leilão de Produtos é uma plataforma onde pessoas cadastradas anunciam os próprios itens e outras pessoas cadastradas dão lances. Só o maior lance vence ao fim da contagem regressiva. Não vendemos lances e não há menor lance; créditos servem só para anunciar.</p>'
+  +'<p><strong>Custos:</strong> pacote de 5 anúncios por R$ 15,00 (R$ 3,00 por anúncio, sem mensalidade; cada anúncio usa 1 crédito), pago por quem anuncia, e comissão de '+pct(settings.commission_bps)+' sobre o valor de cada item arrematado. Os valores vigentes aparecem antes de anunciar e antes de dar lance; anúncios já postados mantêm os valores da época.</p>'
+  +'<p><strong>Anúncio:</strong> o item entra no ar assim que usa 1 crédito do pacote (comprado no Pix automático, confirma na hora). A duração escolhida (1, 3, 5, 7, 10 ou 15 dias) conta a partir daí. A plataforma pode retirar anúncio que desrespeite as regras. Lance dado nos últimos 2 minutos prorroga o encerramento em 2 minutos.</p>'
   +'<p><strong>Compromisso:</strong> quem dá lance se compromete a pagar o valor se vencer. Quem anuncia se compromete a entregar o item como descrito. Vendedor não pode dar lance no próprio item. A plataforma pode recusar ou cancelar anúncio irregular e suspender conta que fraudar lance ou não cumprir o fechamento.</p>'
-  +'<p><strong>Pagamento e entrega:</strong> são combinados diretamente entre vendedor e vencedor após o encerramento, usando os contatos liberados aos dois. A plataforma não guarda o dinheiro da venda nem garante a entrega; confira o item antes de pagar e prefira local público e seguro. A taxa e a comissão são pagas à plataforma pelo Pix indicado no site, com confirmação automática quando o pagamento é pelo botão Pix do site.</p>'
+  +'<p><strong>Pagamento e entrega:</strong> são combinados diretamente entre vendedor e vencedor após o encerramento, usando os contatos liberados aos dois. A plataforma não guarda o dinheiro da venda nem garante a entrega; confira o item antes de pagar e prefira local público e seguro. O pacote e a comissão são pagos à plataforma pelo Pix indicado no site, com confirmação automática quando o pagamento é pelo botão Pix do site.</p>'
   +'<p><strong>Itens proibidos:</strong> itens ilegais, falsificados, armas e munições, medicamentos controlados, documentos e dados pessoais de terceiros e qualquer item que o anunciante não tenha direito de vender.</p>'
   +'<p><strong>Responsável pela plataforma:</strong> '+(settings.responsible_name?esc(settings.responsible_name):'a identificar pelo dono no Admin antes da divulgação pública.')+'</p>'
   +'<p><strong>Conta e cadastro completo:</strong> uma conta por e-mail, por telefone/WhatsApp e por CPF — não repetimos e-mail, telefone nem CPF, nem login nem cadastro duplicado. Para anunciar e dar lance é preciso cadastro completo (nome, CPF, WhatsApp e endereço de onde você mora), para maiores de 18 anos. CPF e endereço são pedidos para identificação e fechamento do leilão e só a administração da plataforma vê esses dados. Você é responsável pela sua senha e pelos lances e anúncios da sua conta.</p>'
