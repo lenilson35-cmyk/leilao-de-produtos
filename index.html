@@ -789,8 +789,9 @@ async function pagarPix(itemId,tipo,btn){
       if(btn){btn.disabled=false;btn.textContent="Pagar no Pix (automático)";} return; }
     if(btn){btn.disabled=false;btn.textContent="Gerar Pix de novo";}
     if(box) box.innerHTML='<div style="text-align:center;margin:10px 0">'
-      +(d.qr_imagem?'<img src="'+esc(d.qr_imagem)+'" alt="QR Code Pix" style="width:220px;max-width:80%">':'')
-      +'<p><strong>'+brl(d.valor_cents)+'</strong> — pague no Pix que a confirmação é automática, sem enviar comprovante.</p></div>'
+      +'<h3 style="margin:6px 0">📷 Escaneie o QR Code para pagar</h3>'
+      +(d.qr_imagem?'<img src="'+esc(d.qr_imagem)+'" alt="QR Code Pix para escanear" style="width:300px;max-width:90%;background:#fff;padding:12px;border-radius:12px">':'')
+      +'<p><strong>'+brl(d.valor_cents)+'</strong> — escaneie o QR Code com o app do seu banco, ou copie o código abaixo. A confirmação é automática, sem enviar comprovante.</p></div>'
       +'<label>Pix copia e cola (valor já preenchido)</label><div class="row"><input id="pixCC-'+itemId+'" readonly value="'+esc(d.copia_e_cola||"")+'" style="flex:2">'
       +'<button class="btn alt" onclick="copyText(\'#pixCC-'+itemId+'\')">Copiar</button></div>'
       +'<p class="muted" id="pixWait-'+itemId+'-'+tipo+'">Depois de pagar, aguarde aqui mesmo: a confirmação aparece sozinha nesta tela.</p>';
