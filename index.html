@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- versao 2026-12-31 pix2 -->
+<!-- versao 2026-12-31 pix-cartao -->
 <html lang="pt-BR"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Leilão de Produtos — anuncie, dê lance, maior lance leva</title>
@@ -668,7 +668,7 @@ function viewSell(){
   $("#app").innerHTML='<div class="card"><h2>Anunciar meu item</h2>'
     + '<p class="muted"><strong>Pacote de 5 anúncios por R$ 15,00</strong> (R$ 3,00 por anúncio, sem mensalidade) e comissão de <strong>'+pct(settings.commission_bps)+' se arrematar</strong>. '
     + 'Exemplo: vendido por R$ 500 = plataforma ganha '+brl(settings.listing_fee_cents+Math.round(50000*settings.commission_bps/10000))+' e você fica com '+brl(50000-settings.listing_fee_cents-Math.round(50000*settings.commission_bps/10000))+'. '
-    + 'Com crédito na conta, o item entra no ar sozinho — a contagem começa aí. Sem crédito, você compra o pacote no Pix e libera na hora.</p>'
+    + 'Com crédito na conta, o item entra no ar sozinho — a contagem começa aí. Sem crédito, você compra o pacote no Pix ou no cartão e libera na hora.</p>'
     + '<div class="err" id="sellErr"></div><div class="ok" id="sellOk"></div><div id="sellForm">'
     + '<label>Título do item</label><input id="sTitle" maxlength="120" placeholder="Ex.: TV 43 polegadas seminova">'
     + '<label>Descrição (estado, defeitos, o que acompanha)</label><textarea id="sDesc" rows="4" maxlength="4000"></textarea>'
@@ -762,9 +762,9 @@ async function submitListing(){
       return;
     }
     $("#sellForm").innerHTML='<h3>✅ Anúncio enviado!</h3>'
-      + '<p>Você está sem créditos. Compre o <strong>pacote de 5 anúncios por R$ 15,00</strong> no Pix: '
+      + '<p>Você está sem créditos. Compre o <strong>pacote de 5 anúncios por R$ 15,00</strong> no Pix ou no cartão: '
       + 'assim que confirmar, 1 crédito coloca este item no ar e sobram 4 para os próximos.</p>'
-      + '<p><button class="btn" onclick="pagarPix(\''+r.item_id+'\',\'pacote\',this)">Comprar pacote no Pix (automático)</button></p>'
+      + '<p><button class="btn" onclick="pagarPix(\''+r.item_id+'\',\'pacote\',this)">Pagar no Pix</button> <button class="btn alt" onclick="pagarCartao(\''+r.item_id+'\',\'pacote\',this)">Pagar no cartão</button></p>'
       + '<div id="pixBox-'+r.item_id+'-pacote"></div>'
       + '<p class="muted">Use o Pix copia e cola acima: o valor de R$ 15,00 já vem preenchido, é só colar no banco e confirmar. Não precisa digitar valor nem enviar comprovante.</p>'
       + '<p><button class="btn alt" onclick="go(\'#/conta\')">Ver em Minha conta</button></p>';
@@ -800,6 +800,33 @@ async function pagarPix(itemId,tipo,btn){
     vigiarPagamento(itemId,tipo,creditosAntes);
   }catch(e){ if(box)box.innerHTML='<div class="warn">'+esc(friendly(e))+'</div>';
     if(btn){btn.disabled=false;btn.textContent="Pagar no Pix (automático)";}
+  }finally{ delete pixGerando[chave]; }
+}
+async function pagarCartao(itemId,tipo,btn){
+  const box=document.getElementById("pixBox-"+itemId+"-pacote")||document.getElementById("pixBox-"+itemId+"-"+tipo);
+  const chave="cartao-"+itemId+"-"+tipo;
+  if(pixGerando[chave]) return;
+  pixGerando[chave]=true;
+  try{
+    if(btn){btn.disabled=true;btn.textContent="Gerando cartão...";}
+    let creditosAntes=null;
+    try{ const antes=await rpc("leilao_my_data"); creditosAntes=Number(antes.listing_credits||0); }catch(e){}
+    const {data:{session}}=await sb.auth.getSession();
+    const r=await fetch("/api/criar-cobranca",{method:"POST",
+      headers:{"Content-Type":"application/json","Authorization":"Bearer "+(session?.access_token||"")},
+      body:JSON.stringify({item_id:itemId,tipo,forma:"cartao"})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(d.error||"Não consegui gerar o pagamento no cartão agora.");
+    if(d.ja_pago){ if(box)box.innerHTML='<p>✅ '+esc(d.mensagem||"Já pago.")+'</p>';
+      if(btn){btn.disabled=false;btn.textContent="Pagar no cartão";} return; }
+    if(btn){btn.disabled=false;btn.textContent="Pagar no cartão";}
+    if(box) box.innerHTML='<div class="ok" style="display:block">💳 Pagamento no cartão de <strong>'+brl(d.valor_cents)+'</strong><br>'
+      +'Você vai pagar na página segura do Asaas — os dados do cartão são digitados só lá, nunca aqui.<br>'
+      +'<a class="btn" href="'+esc(d.invoice_url)+'" target="_blank" rel="noopener">Abrir página segura do Asaas e pagar no cartão</a>'
+      +'<p class="muted" id="pixWait-'+itemId+'-'+tipo+'">Depois de pagar, volte aqui e aguarde: a confirmação "Pagamento confirmado!" aparece sozinha nesta tela.</p></div>';
+    vigiarPagamento(itemId,tipo,creditosAntes);
+  }catch(e){ if(box)box.innerHTML='<div class="warn">'+esc(friendly(e))+'</div>';
+    if(btn){btn.disabled=false;btn.textContent="Pagar no cartão";}
   }finally{ delete pixGerando[chave]; }
 }
 async function vigiarPagamento(itemId,tipo,creditosAntes){
@@ -873,7 +900,7 @@ async function viewAccount(){
       + '</div>'
       + '<div class="card"><h3>🎟️ Créditos de anúncio: '+Number(d.listing_credits||0)+'</h3>'
       + '<p class="muted">Pacote de 5 anúncios por R$ 15,00, sem mensalidade. Cada anúncio usa 1 crédito e entra no ar na hora.</p>'
-      + '<p><button class="btn" onclick="pagarPix(\'conta\',\'pacote\',this)">Comprar pacote de 5 por R$ 15,00 no Pix</button></p>'
+      + '<p><button class="btn" onclick="pagarPix(\'conta\',\'pacote\',this)">Comprar pacote de 5 por R$ 15,00 no Pix</button> <button class="btn alt" onclick="pagarCartao(\'conta\',\'pacote\',this)">Comprar no cartão</button></p>'
       + '<div id="pixBox-conta-pacote"></div></div>'
       + '<div class="card"><h3>Meus itens anunciados</h3>'
       + ((d.my_items||[]).length? d.my_items.map(i=>'<div style="border-bottom:1px solid var(--line);padding:12px 0">'
@@ -891,9 +918,9 @@ async function viewAccount(){
           +(i.fee_status!=="confirmed"&&i.status==="pending"
               ? (Number(d.listing_credits||0)>0
                 ?'<br><button class="btn" onclick="usarCredito(\''+i.id+'\',this)">Usar 1 crédito e colocar no ar</button>'
-                :'<br><button class="btn" onclick="pagarPix(\''+i.id+'\',\'pacote\',this)">Comprar pacote de 5 anúncios por R$ 15,00 no Pix</button><div id="pixBox-'+i.id+'-pacote"></div>'):'')
+                :'<br><button class="btn" onclick="pagarPix(\''+i.id+'\',\'pacote\',this)">Comprar pacote de 5 anúncios por R$ 15,00 no Pix</button> <button class="btn alt" onclick="pagarCartao(\''+i.id+'\',\'pacote\',this)">Pagar no cartão</button><div id="pixBox-'+i.id+'-pacote"></div>'):'')
           +(i.commission_status==="pending"&&i.commission_cents
-              ?'<br><button class="btn" onclick="pagarPix(\''+i.id+'\',\'comissao\',this)">Pagar comissão de '+brl(i.commission_cents)+' no Pix (automático)</button><div id="pixBox-'+i.id+'-comissao"></div>':'')
+              ?'<br><button class="btn" onclick="pagarPix(\''+i.id+'\',\'comissao\',this)">Pagar comissão de '+brl(i.commission_cents)+' no Pix</button> <button class="btn alt" onclick="pagarCartao(\''+i.id+'\',\'comissao\',this)">Pagar comissão no cartão</button><div id="pixBox-'+i.id+'-comissao"></div>':'')
           +'</div>').join("")
         : '<p class="muted">Você ainda não anunciou nada.</p><button class="btn" onclick="go(\'#/anunciar\')">Anunciar meu item</button>')
       + '</div>'
@@ -1188,9 +1215,9 @@ function viewHow(){ $("#app").innerHTML=howItWorksHtml()+simulatorHtml()+faqHtml
 function viewTerms(){ $("#app").innerHTML='<div class="card"><h2>Termos de uso</h2>'
   +'<p>O Leilão de Produtos é uma plataforma onde pessoas cadastradas anunciam os próprios itens e outras pessoas cadastradas dão lances. Só o maior lance vence ao fim da contagem regressiva. Não vendemos lances e não há menor lance; créditos servem só para anunciar.</p>'
   +'<p><strong>Custos:</strong> pacote de 5 anúncios por R$ 15,00 (R$ 3,00 por anúncio, sem mensalidade; cada anúncio usa 1 crédito), pago por quem anuncia, e comissão de '+pct(settings.commission_bps)+' sobre o valor de cada item arrematado. Os valores vigentes aparecem antes de anunciar e antes de dar lance; anúncios já postados mantêm os valores da época.</p>'
-  +'<p><strong>Anúncio:</strong> o item entra no ar assim que usa 1 crédito do pacote (comprado no Pix automático, confirma na hora). A duração escolhida (1, 3, 5, 7, 10 ou 15 dias) conta a partir daí. A plataforma pode retirar anúncio que desrespeite as regras. Lance dado nos últimos 2 minutos prorroga o encerramento em 2 minutos.</p>'
+  +'<p><strong>Anúncio:</strong> o item entra no ar assim que usa 1 crédito do pacote (comprado no Pix ou no cartão, confirma automaticamente). A duração escolhida (1, 3, 5, 7, 10 ou 15 dias) conta a partir daí. A plataforma pode retirar anúncio que desrespeite as regras. Lance dado nos últimos 2 minutos prorroga o encerramento em 2 minutos.</p>'
   +'<p><strong>Compromisso:</strong> quem dá lance se compromete a pagar o valor se vencer. Quem anuncia se compromete a entregar o item como descrito. Vendedor não pode dar lance no próprio item. A plataforma pode recusar ou cancelar anúncio irregular e suspender conta que fraudar lance ou não cumprir o fechamento.</p>'
-  +'<p><strong>Pagamento e entrega:</strong> são combinados diretamente entre vendedor e vencedor após o encerramento, usando os contatos liberados aos dois. A plataforma não guarda o dinheiro da venda nem garante a entrega; confira o item antes de pagar e prefira local público e seguro. O pacote e a comissão são pagos à plataforma pelo Pix indicado no site, com confirmação automática quando o pagamento é pelo botão Pix do site.</p>'
+  +'<p><strong>Pagamento e entrega:</strong> são combinados diretamente entre vendedor e vencedor após o encerramento, usando os contatos liberados aos dois. A plataforma não guarda o dinheiro da venda nem garante a entrega; confira o item antes de pagar e prefira local público e seguro. O pacote e a comissão são pagos à plataforma pelo Pix ou pelo cartão (página segura do Asaas) indicados no site, com confirmação automática. Os dados do cartão são digitados só na página do Asaas, nunca neste site.</p>'
   +'<p><strong>Itens proibidos:</strong> itens ilegais, falsificados, armas e munições, medicamentos controlados, documentos e dados pessoais de terceiros e qualquer item que o anunciante não tenha direito de vender.</p>'
   +'<p><strong>Responsável pela plataforma:</strong> '+(settings.responsible_name?esc(settings.responsible_name):'a identificar pelo dono no Admin antes da divulgação pública.')+'</p>'
   +'<p><strong>Conta e cadastro completo:</strong> uma conta por e-mail, por telefone/WhatsApp e por CPF — não repetimos e-mail, telefone nem CPF, nem login nem cadastro duplicado. Para anunciar e dar lance é preciso cadastro completo (nome, CPF, WhatsApp e endereço de onde você mora), para maiores de 18 anos. CPF e endereço são pedidos para identificação e fechamento do leilão e só a administração da plataforma vê esses dados. Você é responsável pela sua senha e pelos lances e anúncios da sua conta.</p>'
