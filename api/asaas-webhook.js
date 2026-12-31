@@ -1,79 +1,64 @@
-// Webhook do Asaas: confirma taxa/comissao automaticamente.
-// Seguranca: nao confia no aviso - busca o pagamento direto no Asaas com a
-// chave do dono e so confirma se estiver recebido, com valor e referencia
-// batendo com o banco. Repeticao do aviso nao confirma duas vezes.
+// Webhook do Asaas: confirma pacote/taxa/comissão automaticamente.
+// Não confia no aviso: busca o pagamento no Asaas e só confirma recebido.
 const { sbAdmin, asaas } = require("./_ajuda");
 
 module.exports = async (req, res) => {
   try {
-    if (req.method !== "POST") return res.status(405).json({ error: "Metodo nao permitido" });
+    if (req.method !== "POST") return res.status(405).json({ error: "Método não permitido" });
     const paymentId = req.body?.payment?.id;
     if (!paymentId) return res.status(200).json({ ok: true, ignorado: true });
-
     const payment = await asaas("/payments/" + encodeURIComponent(paymentId));
     const recebido = ["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"].includes(payment.status);
     if (!recebido) return res.status(200).json({ ok: true, status: payment.status });
-
-    const m = String(payment.externalReference || "").match(/^leilao:(taxa|comissao):([0-9a-f-]{36})$/);
+    const ref = String(payment.externalReference || "");
+    const mp = ref.match(/^leilao:pacote:([0-9a-f-]{36}):([0-9a-f-]{36})$/);
+    if (mp) {
+      const pago = Math.round(Number(payment.value) * 100);
+      const ok = await sbAdmin("/rest/v1/rpc/leilao_credit_package", {
+        method: "POST",
+        body: JSON.stringify({ p_external_ref: ref, p_payment_id: payment.id, p_paid_cents: pago }),
+      });
+      return res.status(200).json({ ok: true, pacote: ok === true });
+    }
+    const m = ref.match(/^leilao:(taxa|comissao):([0-9a-f-]{36})$/);
     if (!m) return res.status(200).json({ ok: true, ignorado: true });
     const [, tipo, itemId] = m;
-
-    const items = await sbAdmin(
-      "/rest/v1/leilao_items?id=eq." + itemId +
-      "&select=id,seller_id,title,duration_days,status,listing_fee_cents,fee_status,commission_cents,commission_status"
-    );
+    const items = await sbAdmin("/rest/v1/leilao_items?id=eq." + itemId +
+      "&select=id,seller_id,title,duration_days,status,listing_fee_cents,fee_status,commission_cents,commission_status");
     const item = items?.[0];
     if (!item) return res.status(200).json({ ok: true, ignorado: true });
-
     const pagoCents = Math.round(Number(payment.value) * 100);
     const now = new Date().toISOString();
     if (tipo === "taxa") {
       if (item.fee_status === "confirmed") return res.status(200).json({ ok: true, ja: true });
-      if (pagoCents < item.listing_fee_cents)
-        return res.status(200).json({ ok: true, valor_menor: true });
+      if (pagoCents < item.listing_fee_cents) return res.status(200).json({ ok: true, valor_menor: true });
       const patch = { fee_status: "confirmed", fee_confirmed_at: now };
       const entraNoAr = item.status === "pending";
       if (entraNoAr) {
-        patch.status = "live";
-        patch.approved_at = now;
-        patch.starts_at = now;
+        patch.status = "live"; patch.approved_at = now; patch.starts_at = now;
         patch.ends_at = new Date(Date.now() + item.duration_days * 864e5).toISOString();
       }
-      const cond = entraNoAr
-        ? "&status=eq.pending&fee_status=neq.confirmed"
-        : "&fee_status=neq.confirmed";
+      const cond = entraNoAr ? "&status=eq.pending&fee_status=neq.confirmed" : "&fee_status=neq.confirmed";
       const linhas = await sbAdmin("/rest/v1/leilao_items?id=eq." + itemId + cond, {
-        method: "PATCH",
-        headers: { Prefer: "return=representation" },
-        body: JSON.stringify(patch),
+        method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(patch),
       });
-      if (!linhas?.length)
-        return res.status(200).json({ ok: true, ignorado: "item_nao_aguardando" });
+      if (!linhas?.length) return res.status(200).json({ ok: true, ignorado: "item_nao_aguardando" });
       if (entraNoAr) {
         await sbAdmin("/rest/v1/leilao_notifications", {
-          method: "POST",
-          headers: { Prefer: "return=minimal" },
-          body: JSON.stringify({
-            user_id: item.seller_id,
-            item_id: item.id,
-            kind: "approved",
-            message: 'Seu item "' + item.title + '" entrou no ar. A contagem de ' +
-              item.duration_days + " dia(s) comecou.",
-          }),
+          method: "POST", headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ user_id: item.seller_id, item_id: item.id, kind: "approved",
+            message: 'Seu item "' + item.title + '" entrou no ar. A contagem de ' + item.duration_days + " dia(s) começou." }),
         }).catch(() => {});
       }
     } else {
       if (item.commission_status === "received") return res.status(200).json({ ok: true, ja: true });
       if (!item.commission_cents || pagoCents < item.commission_cents)
         return res.status(200).json({ ok: true, valor_menor: true });
-      const linhas = await sbAdmin(
-        "/rest/v1/leilao_items?id=eq." + itemId + "&commission_status=eq.pending", {
-        method: "PATCH",
-        headers: { Prefer: "return=representation" },
+      const linhas = await sbAdmin("/rest/v1/leilao_items?id=eq." + itemId + "&commission_status=eq.pending", {
+        method: "PATCH", headers: { Prefer: "return=representation" },
         body: JSON.stringify({ commission_status: "received", commission_received_at: now }),
       });
-      if (!linhas?.length)
-        return res.status(200).json({ ok: true, ignorado: "comissao_nao_pendente" });
+      if (!linhas?.length) return res.status(200).json({ ok: true, ignorado: "comissao_nao_pendente" });
     }
     return res.status(200).json({ ok: true, confirmado: tipo });
   } catch (e) {
