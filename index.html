@@ -84,6 +84,11 @@ footer{text-align:center;color:var(--muted);padding:30px 16px}.hidden{display:no
 .usercard{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0}
 .usercard summary{font-size:15px}
 .kpi small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.illus{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin:26px auto 4px;max-width:760px}
+.illus figure{margin:0;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.25);border-radius:16px;padding:14px 18px 10px;width:200px;max-width:42vw}
+.illus svg{width:100%;height:auto;display:block}
+.illus figcaption{font-size:13px;color:#dbe9fb;margin-top:6px}
+.supportbtn{display:inline-block;background:#22c55e;color:#fff;font-weight:700;padding:12px 22px;border-radius:999px;text-decoration:none}
 </style></head><body>
 <header class="top">
   <a class="logo" href="#/">Leilão de <b>Produtos</b></a>
@@ -101,12 +106,13 @@ footer{text-align:center;color:var(--muted);padding:30px 16px}.hidden{display:no
     <button class="btn" onclick="go('#/anunciar')">Anunciar meu item</button>
     <button class="btn ghost" onclick="go('#/leiloes')">Ver leilões</button>
   </div>
+  <div class="illus"><figure><svg viewBox="0 0 200 110" role="img" aria-label="Ilustração de carro em leilão"><rect x="15" y="62" width="170" height="26" rx="10" fill="#f5b301"/><path d="M45 62 L65 34 Q70 27 82 27 L122 27 Q134 27 142 38 L158 62 Z" fill="#ffd34d"/><rect x="72" y="35" width="26" height="20" rx="4" fill="#0b2a4a"/><rect x="104" y="35" width="26" height="20" rx="4" fill="#0b2a4a"/><circle cx="55" cy="90" r="14" fill="#12212f"/><circle cx="55" cy="90" r="6" fill="#dbe9fb"/><circle cx="148" cy="90" r="14" fill="#12212f"/><circle cx="148" cy="90" r="6" fill="#dbe9fb"/><rect x="168" y="68" width="14" height="8" rx="3" fill="#fff3c4"/></svg><figcaption>Carros no leilão</figcaption></figure><figure><svg viewBox="0 0 200 110" role="img" aria-label="Ilustração de moto em leilão"><circle cx="42" cy="84" r="20" fill="none" stroke="#12212f" stroke-width="9"/><circle cx="162" cy="84" r="20" fill="none" stroke="#12212f" stroke-width="9"/><path d="M42 84 L82 52 L118 52 L162 84 M82 52 L70 84 L118 84 L132 48" fill="none" stroke="#f5b301" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M58 44 L96 44" stroke="#12212f" stroke-width="9" stroke-linecap="round"/><path d="M132 48 L124 30 L142 26" fill="none" stroke="#12212f" stroke-width="7" stroke-linecap="round"/></svg><figcaption>Motos no leilão</figcaption></figure><figure><svg viewBox="0 0 200 110" role="img" aria-label="Ilustração de martelo de leilão"><g transform="rotate(-28 100 55)"><rect x="55" y="22" width="90" height="30" rx="8" fill="#f5b301"/><rect x="48" y="18" width="14" height="38" rx="5" fill="#c98a00"/><rect x="138" y="18" width="14" height="38" rx="5" fill="#c98a00"/><rect x="93" y="50" width="14" height="52" rx="6" fill="#8a5a2b"/></g><ellipse cx="100" cy="102" rx="52" ry="6" fill="rgba(0,0,0,.25)"/></svg><figcaption>Maior lance leva</figcaption></figure></div>
 </section>
 <main id="app"></main>
 <footer>
   Leilão de Produtos · Brasil<br>
   <a href="#/como-funciona">Como funciona</a> · <a href="#/termos">Termos de uso</a> · <a href="#/privacidade">Privacidade</a>
-  <span id="footWhats"></span><br><span id="footResp"></span>
+  <br>Suporte: Lenilson Aires da Silva · <a href="https://wa.me/5584988063687?text=Ol%C3%A1!%20Vim%20pelo%20Leil%C3%A3o%20de%20Produtos%20e%20preciso%20de%20ajuda." target="_blank" rel="noopener">WhatsApp +55 84 98806-3687</a><span id="footWhats"></span><br><span id="footResp"></span>
 </footer>
 
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
@@ -495,6 +501,13 @@ function howItWorksHtml(){
     + '<div class="step"><b class="num">3</b><h3>Maior lance leva</h3><p>Quando zera, o maior lance arremata. A plataforma fica com '+pct(settings.commission_bps)+' da venda e vendedor e vencedor se falam para fechar pagamento e entrega.</p></div>'
     + '</div><p class="muted">Exemplo: uma TV anunciada por R$ 15 com 10 dias de contagem — durante os 10 dias o pessoal vai dando lance e o maior leva. É só um exemplo de funcionamento.</p></div>';
 }
+
+function supportHtml(){
+  return '<div class="card" style="text-align:center"><h2>Precisa de ajuda? Fala com o suporte</h2>'
+    + '<p>Suporte do Leilão de Produtos com <strong>Lenilson Aires da Silva</strong>, direto no WhatsApp: <strong>+55 84 98806-3687</strong>.</p>'
+    + '<p><a class="supportbtn" href="https://wa.me/5584988063687?text=Ol%C3%A1!%20Vim%20pelo%20Leil%C3%A3o%20de%20Produtos%20e%20preciso%20de%20ajuda." target="_blank" rel="noopener">Chamar no WhatsApp</a></p>'
+    + '<p class="muted">Dúvida sobre anúncio, lance ou pagamento da taxa? Chama lá que a gente resolve.</p></div>';
+}
 async function viewHome(){
   let live=[];
   if(sb){ try{ live=await rpc("leilao_list_items",{p_search:"",p_category:"",p_status:"live"}); }catch(e){} }
@@ -505,7 +518,7 @@ async function viewHome(){
       : '<div class="card empty"><div class="big">🔨</div><h2>Os primeiros leilões estão chegando</h2>'
         +'<p class="muted">Ainda não há item no ar. Seja um dos primeiros vendedores: anuncie por '+brl(settings.listing_fee_cents)+' e venda para o maior lance.</p>'
         +'<button class="btn" onclick="go(\'#/anunciar\')">Anunciar meu item</button></div>')
-    + howItWorksHtml() + simulatorHtml() + faqHtml();
+    + howItWorksHtml() + simulatorHtml() + faqHtml() + supportHtml();
   runSim(); startCountdowns();
 }
 function faqHtml(){
@@ -851,6 +864,7 @@ async function adminPanel(){
   catch(e){ adminToken=null; return viewAdmin(); }
   const s=d.settings, t=d.totals;
   const num=(v)=>Number(v||0);
+  const numOrDash=(v)=>(v===null||v===undefined)?"—":num(v);
   const checklist=[
     ["Senha do Admin criada", true],
     ["Responsável pela plataforma identificado (rodapé/Termos)", !!s.responsible_name],
@@ -941,6 +955,17 @@ async function adminPanel(){
     + barChart(d.bids_by_day,"bids","day",false)
     + '<h3>👥 Usuários novos por dia (últimos 14 dias)</h3>'
     + barChart(d.users_by_day,"users","day",true)
+    + '</div>'
+    + '<div class="card"><h3>👀 Visitas ao site</h3>'
+    + '<p class="muted">Quantas pessoas olharam o site (contagem anônima, sem identificar ninguém). “Pessoas” conta cada navegador uma vez; “visitas” conta cada entrada, no máximo uma a cada 30 minutos por pessoa.</p>'
+    + '<div class="kpis">'
+    + '<div class="kpi">Pessoas que olharam o site<b>'+numOrDash(t.visitors_total)+'</b><small>'+numOrDash(t.visitors_today)+' hoje · '+numOrDash(t.visitors_7d)+' em 7 dias · '+numOrDash(t.visitors_30d)+' em 30 dias</small></div>'
+    + '<div class="kpi">Visitas<b>'+numOrDash(t.visits_total)+'</b><small>'+numOrDash(t.visits_today)+' hoje · '+numOrDash(t.visits_7d)+' em 7 dias · '+numOrDash(t.visits_30d)+' em 30 dias</small></div>'
+    + '</div>'
+    + '<h3>Pessoas por dia (últimos 14 dias)</h3>'
+    + barChart(d.visits_by_day,"visitors","day",false)
+    + '<h3>Visitas por dia (últimos 14 dias)</h3>'
+    + barChart(d.visits_by_day,"visits","day",true)
     + '</div>'
     + '<div class="card"><h3>Itens por status</h3>' + hBars(statusRows,"label","total")
     + '<h3>Itens por categoria</h3>'
@@ -1043,9 +1068,31 @@ function viewTerms(){ $("#app").innerHTML='<div class="card"><h2>Termos de uso</
 function viewPrivacy(){ $("#app").innerHTML='<div class="card"><h2>Privacidade</h2>'
   +'<p>Guardamos os dados necessários para a conta funcionar e fechar os leilões: nome completo, CPF, e-mail, WhatsApp, endereço (CEP, rua, número, complemento, bairro, cidade e UF), anúncios, fotos, vídeos e lances. CPF e endereço são pedidos para identificação e fechamento e só a administração da plataforma vê esses dados.</p>'
   +'<p>Seu nome (primeiro nome) aparece nos seus anúncios e no histórico de lances. Seu CPF e seu endereço nunca aparecem na vitrine pública nem para outro usuário — só você vê os seus em Minha conta e a administração da plataforma vê no Admin. Seu WhatsApp só é mostrado para a outra parte quando um leilão seu encerra com vencedor, e para a administração da plataforma.</p>'
+  +'<p>Contamos as visitas ao site de forma anônima (um código aleatório guardado no seu navegador), só para o dono ver no Admin quantas pessoas acessaram — isso não identifica você nem guarda seu nome, e-mail ou endereço.</p>'
   +'<p>Não vendemos seus dados. Fotos e vídeo de anúncio ficam visíveis para quem visita o site; não envie documento nem imagem sensível como foto ou vídeo de item.</p>'
   +'<p>Para corrigir ou apagar seus dados, fale com a plataforma pelo canal de suporte indicado no site.</p>'
   +'</div>'; }
+
+
+// ---------- contador de visitantes (anônimo, só pro dono ver no Admin) ----------
+function trackVisit(){
+  try{
+    if(!sb) return;
+    if((location.hash||"").startsWith("#/admin")) return;
+    if(sessionStorage.getItem("leilao_visit_tracked")) return;
+    sessionStorage.setItem("leilao_visit_tracked","1");
+    let visitor=localStorage.getItem("leilao_visitor");
+    if(!visitor){
+      visitor=(window.crypto&&crypto.randomUUID)?crypto.randomUUID()
+        :"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,14);
+      localStorage.setItem("leilao_visitor",visitor);
+    }
+    rpc("leilao_track_visit",{p_visitor:visitor,
+      p_path:(location.pathname+(location.hash||"")).slice(0,300),
+      p_referrer:(document.referrer||"").slice(0,500),
+      p_user_agent:(navigator.userAgent||"").slice(0,300)}).catch(()=>{});
+  }catch(e){ /* contar visita nunca pode travar o site */ }
+}
 
 // ---------- roteador ----------
 async function render(){
@@ -1066,6 +1113,7 @@ async function render(){
 }
 window.addEventListener("hashchange",render);
 (async function init(){
+  trackVisit();
   if(!sb) $("#setupBanner").classList.remove("hidden");
   await loadSettings();
   await refreshSession();
