@@ -84,10 +84,11 @@ footer{text-align:center;color:var(--muted);padding:30px 16px}.hidden{display:no
 .usercard{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0}
 .usercard summary{font-size:15px}
 .kpi small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
-.illus{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin:26px auto 4px;max-width:760px}
-.illus figure{margin:0;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.25);border-radius:16px;padding:14px 18px 10px;width:200px;max-width:42vw}
-.illus svg{width:100%;height:auto;display:block}
-.illus figcaption{font-size:13px;color:#dbe9fb;margin-top:6px}
+.illus{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:28px auto 4px;max-width:980px}
+.illus figure{margin:0;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.28);border-radius:18px;padding:8px 8px 10px;overflow:hidden;box-shadow:0 14px 34px rgba(0,0,0,.28)}
+.illus img{width:100%;height:170px;object-fit:cover;display:block;border-radius:12px}
+.illus figcaption{font-size:14px;font-weight:700;color:#fff;margin-top:9px}
+@media(max-width:640px){.illus{grid-template-columns:1fr;max-width:420px}.illus img{height:190px}}
 .supportbtn{display:inline-block;background:#22c55e;color:#fff;font-weight:700;padding:12px 22px;border-radius:999px;text-decoration:none}
 </style></head><body>
 <header class="top">
@@ -106,7 +107,7 @@ footer{text-align:center;color:var(--muted);padding:30px 16px}.hidden{display:no
     <button class="btn" onclick="go('#/anunciar')">Anunciar meu item</button>
     <button class="btn ghost" onclick="go('#/leiloes')">Ver leilões</button>
   </div>
-  <div class="illus"><figure><svg viewBox="0 0 200 110" role="img" aria-label="Ilustração de carro em leilão"><rect x="15" y="62" width="170" height="26" rx="10" fill="#f5b301"/><path d="M45 62 L65 34 Q70 27 82 27 L122 27 Q134 27 142 38 L158 62 Z" fill="#ffd34d"/><rect x="72" y="35" width="26" height="20" rx="4" fill="#0b2a4a"/><rect x="104" y="35" width="26" height="20" rx="4" fill="#0b2a4a"/><circle cx="55" cy="90" r="14" fill="#12212f"/><circle cx="55" cy="90" r="6" fill="#dbe9fb"/><circle cx="148" cy="90" r="14" fill="#12212f"/><circle cx="148" cy="90" r="6" fill="#dbe9fb"/><rect x="168" y="68" width="14" height="8" rx="3" fill="#fff3c4"/></svg><figcaption>Carros no leilão</figcaption></figure><figure><svg viewBox="0 0 200 110" role="img" aria-label="Ilustração de moto em leilão"><circle cx="42" cy="84" r="20" fill="none" stroke="#12212f" stroke-width="9"/><circle cx="162" cy="84" r="20" fill="none" stroke="#12212f" stroke-width="9"/><path d="M42 84 L82 52 L118 52 L162 84 M82 52 L70 84 L118 84 L132 48" fill="none" stroke="#f5b301" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M58 44 L96 44" stroke="#12212f" stroke-width="9" stroke-linecap="round"/><path d="M132 48 L124 30 L142 26" fill="none" stroke="#12212f" stroke-width="7" stroke-linecap="round"/></svg><figcaption>Motos no leilão</figcaption></figure><figure><svg viewBox="0 0 200 110" role="img" aria-label="Ilustração de martelo de leilão"><g transform="rotate(-28 100 55)"><rect x="55" y="22" width="90" height="30" rx="8" fill="#f5b301"/><rect x="48" y="18" width="14" height="38" rx="5" fill="#c98a00"/><rect x="138" y="18" width="14" height="38" rx="5" fill="#c98a00"/><rect x="93" y="50" width="14" height="52" rx="6" fill="#8a5a2b"/></g><ellipse cx="100" cy="102" rx="52" ry="6" fill="rgba(0,0,0,.25)"/></svg><figcaption>Maior lance leva</figcaption></figure></div>
+  <div class="illus"><figure><img src="img/carro-leilao.jpg" alt="Carro seminovo em salão de leilão" loading="eager" width="880" height="550"><figcaption>Carros no leilão</figcaption></figure><figure><img src="img/moto-leilao.jpg" alt="Moto em salão de leilão" loading="lazy" width="880" height="550"><figcaption>Motos no leilão</figcaption></figure><figure><img src="img/martelo-leilao.jpg" alt="Martelo de leilão sendo batido" loading="lazy" width="880" height="550"><figcaption>Maior lance leva</figcaption></figure></div>
 </section>
 <main id="app"></main>
 <footer>
